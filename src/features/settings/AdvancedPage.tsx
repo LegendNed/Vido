@@ -155,7 +155,7 @@ export function AdvancedPage() {
       <Section title="Capture">
         <Field
           label="Use Desktop Duplication for displays"
-          description="Fallback API; the mouse cursor is not captured with it."
+          description="Fallback API; the mouse cursor is not captured with it. Windows 10 always uses it for displays (with the cursor drawn in), since only Windows 11 can hide the yellow capture border."
         >
           <Toggle
             value={adv.preferDesktopDuplication}

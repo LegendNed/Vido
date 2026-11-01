@@ -201,7 +201,10 @@ fn open_source(
         }
         TargetSpec::Monitor { monitor, .. } | TargetSpec::Region { monitor, .. } => {
             let hmon = HMONITOR(*monitor as *mut _);
-            let use_dda = adv.prefer_desktop_duplication || !wgc::is_supported();
+            // Windows 10 can't hide WGC's yellow border, so displays go through
+            // Desktop Duplication there, with the cursor drawn in.
+            let win10 = !wgc::border_removable();
+            let use_dda = adv.prefer_desktop_duplication || win10 || !wgc::is_supported();
             if !use_dda {
                 match WgcSource::for_monitor(gpu, hmon, cfg.capture_cursor, fps) {
                     Ok(s) => {
@@ -214,9 +217,24 @@ fn open_source(
                     ),
                 }
             }
-            let s = DdaSource::for_monitor(gpu, hmon)?;
-            let size = s.initial_size();
-            Ok((Box::new(s), size))
+            let draw_cursor = win10 && cfg.capture_cursor;
+            match DdaSource::for_monitor(gpu, hmon, draw_cursor) {
+                Ok(s) => {
+                    let size = s.initial_size();
+                    Ok((Box::new(s), size))
+                }
+                // Only chosen to avoid the border: a bordered capture beats none.
+                Err(e) if win10 && !adv.prefer_desktop_duplication && wgc::is_supported() => {
+                    tracing::warn!(
+                        "Desktop Duplication failed, using WGC (with its border): {}",
+                        e.message
+                    );
+                    let s = WgcSource::for_monitor(gpu, hmon, cfg.capture_cursor, fps)?;
+                    let size = s.initial_size();
+                    Ok((Box::new(s), size))
+                }
+                Err(e) => Err(e),
+            }
         }
     }
 }
