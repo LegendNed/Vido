@@ -1,0 +1,108 @@
+name: Bug report
+description: Something in Vido doesn't work or behaves wrongly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [open issues](https://github.com/LegendNed/Vido/issues) first in case it's already known.
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+      placeholder: When I press the save hotkey in Deadlock, no clip is saved…
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start the buffer
+        2. Open a game in fullscreen
+        3. Press Ctrl+Shift+F6
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Vido version
+      description: Shown under the logo at the top of the sidebar.
+      placeholder: "1.4.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed with
+      options:
+        - Installer (Vido-setup.exe)
+        - Portable zip
+        - winget
+        - Built from source
+    validations:
+      required: true
+
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU
+      description: Found in Settings → Advanced, or Task Manager → Performance.
+      placeholder: NVIDIA RTX 4070 / AMD RX 7800 XT / Intel Arc / integrated
+    validations:
+      required: false
+
+  - type: dropdown
+    id: capture
+    attributes:
+      label: What were you recording?
+      options:
+        - A display
+        - A window
+        - A region
+        - Not related to recording
+    validations:
+      required: false
+
+  - type: input
+    id: game
+    attributes:
+      label: Game or app (if any)
+      description: Mention whether it runs fullscreen, borderless or windowed.
+      placeholder: Counter-Strike 2, borderless
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Settings → Advanced → **Open logs** (or `%LOCALAPPDATA%\Vido\logs`; portable: `data\logs` next to `vido.exe`).
+        Paste the relevant lines or drag the newest log file here. Logs may contain file paths and window titles: check before posting.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or clips
+      description: Drag images or a short clip here if they help show the problem.
+    validations:
+      required: false

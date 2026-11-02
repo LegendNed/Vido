@@ -1,0 +1,36 @@
+name: Feature request
+description: An idea to make Vido better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe what you're trying to do and what gets in the way today.
+      placeholder: I often clip team fights and want to…
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could Vido help? A rough idea is fine.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds or other apps
+      description: How do you handle it now, or how does another app do it?
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Mockups, screenshots or examples.
+    validations:
+      required: false
