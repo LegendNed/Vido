@@ -431,6 +431,7 @@ pub struct CaptureSettings {
     #[ts(type = "0 | 24 | 30 | 48 | 60 | 120")]
     pub fps: u32,
     pub scale: ScalePreset,
+    /// Defaults to off on Windows 10, where Vido has to draw the cursor itself.
     pub capture_cursor: bool,
     pub buffer_seconds: u32,
     pub buffer_storage: BufferStorage,
@@ -675,7 +676,9 @@ impl Default for CaptureSettings {
             // "Standard": 1080p 60 fps at 15 Mbps (first run may suggest another tier).
             fps: 60,
             scale: ScalePreset::P1080,
-            capture_cursor: true,
+            // Windows 10 draws the cursor into each frame itself (Desktop Duplication
+            // leaves it out), which costs extra work per frame: off there by default.
+            capture_cursor: crate::capture::wgc::border_removable(),
             buffer_seconds: 30,
             buffer_storage: BufferStorage::Auto,
             buffer_max_mb: None,

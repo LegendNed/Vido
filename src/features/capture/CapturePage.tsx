@@ -206,7 +206,10 @@ export function CaptureSettings() {
           </Field>
         )}
 
-        <Field label="Capture mouse cursor">
+        <Field
+          label="Capture mouse cursor"
+          description="Windows 10: off by default, since Vido has to draw the cursor into every frame there."
+        >
           <Toggle
             value={c.captureCursor}
             onChange={(v) => {
