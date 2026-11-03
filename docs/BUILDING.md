@@ -33,6 +33,7 @@ pnpm tauri dev             # run the app with hot reload
 | `pnpm tauri dev`                               | Full app in development mode                       |
 | `pnpm tauri build`                             | Release build + NSIS installer                     |
 | `pnpm lint` / `pnpm format` / `pnpm typecheck` | ESLint (strict, type-checked) / Prettier / `tsc`   |
+| `pnpm test`                                    | Frontend unit tests (Vitest, `src/**/*.test.ts`)   |
 | `pnpm cargo:check` / `pnpm cargo:test`         | `cargo check` / `cargo test`                       |
 | `pnpm cargo:clippy` / `pnpm cargo:fmt`         | clippy with `-D warnings` / rustfmt                |
 | `pnpm bindings`                                | Regenerate TypeScript IPC types from Rust (ts-rs)  |
@@ -66,6 +67,7 @@ settings validation, so a typo fails `cargo test` rather than the app.
 ## Tests
 
 ```powershell
+pnpm test                                                         # frontend unit tests (Vitest)
 pnpm cargo:test                                                   # unit + media integration tests
 cargo test --manifest-path src-tauri/Cargo.toml --test capture_e2e -- --ignored --test-threads=1
 ```
