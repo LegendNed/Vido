@@ -43,6 +43,7 @@ pub fn run(
         return Err(AppError::internal("not a GIF plan"));
     };
     let mut dmx = Demuxer::open(&plan.input)?;
+    super::check_same_streams(&dmx, &plan.info)?;
     let v = plan
         .info
         .video
@@ -67,6 +68,11 @@ pub fn run(
     };
     let mut graph = FilterGraph::new()?;
     let src = graph.add_video_src("v_in", dw, dh, dfmt, vtb, sar)?;
+    let shape = Some(super::transcode::VideoShape {
+        width: dw,
+        height: dh,
+        format: dfmt,
+    });
     let sink = graph.add_video_sink("v_out")?;
     let mut parts = video_graph(
         s_abs,
@@ -142,13 +148,13 @@ pub fn run(
             pkt.unref();
             break;
         }
-        decode_into(&mut dec, Some(&pkt), &mut graph, src)?;
+        decode_into(&mut dec, Some(&pkt), &mut graph, src, shape)?;
         pkt.unref();
         if t.is_finite() {
             progress((((t - s_abs) / span) * 0.7).clamp(0.0, 0.7), 0.0);
         }
     }
-    decode_into(&mut dec, None, &mut graph, src)?;
+    decode_into(&mut dec, None, &mut graph, src, shape)?;
     graph.push(src, None)?;
 
     // Palette-mapped frames → GIF packets.

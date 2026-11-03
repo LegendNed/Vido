@@ -852,7 +852,12 @@ impl Demuxer {
         unsafe { (*self.ctx).nb_streams as usize }
     }
 
+    /// Stream `i`. Panics on an index past the file's streams (caught by the
+    /// export worker) instead of reading past FFmpeg's array.
     pub fn stream(&self, i: usize) -> *mut sys::AVStream {
+        let n = self.nb_streams();
+        assert!(i < n, "stream {i} out of range ({n} streams)");
+        // SAFETY: `i < nb_streams`, so the entry is inside the streams array.
         unsafe { *(*self.ctx).streams.add(i) }
     }
 

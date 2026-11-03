@@ -445,6 +445,11 @@ impl Engine {
     fn clean_stale_buffers(&self) {
         let s = self.inner.state.lock().settings.clone();
         let root = self.buffer_root(&s);
+        // A linked `buffer` folder could aim the deletes below at other folders.
+        if crate::util::is_link(&root) {
+            tracing::warn!("{} is a link: stale buffers not cleaned", root.display());
+            return;
+        }
         if root.is_dir() {
             if let Ok(rd) = std::fs::read_dir(&root) {
                 // Only session folders Vido made (named by their epoch number):
@@ -621,18 +626,22 @@ impl Engine {
 
         let total_kbps = info.bitrate_kbps + s.audio.bitrate_kbps * audio.streams.len() as u32;
         let estimated = estimate_buffer_bytes(s.capture.buffer_seconds, total_kbps);
-        let use_memory = match s.capture.buffer_storage {
-            BufferStorage::Memory => true,
-            BufferStorage::Disk => false,
-            BufferStorage::Auto => auto_storage_is_memory(estimated, physical_ram()),
-        };
+        let disk_root = self.buffer_root(s);
+        // Footage is never written through a linked `buffer` folder.
+        let disk_ok = !crate::util::is_link(&disk_root);
+        if !disk_ok {
+            tracing::warn!("{} is a link: buffering in memory", disk_root.display());
+        }
+        let use_memory = !disk_ok
+            || match s.capture.buffer_storage {
+                BufferStorage::Memory => true,
+                BufferStorage::Disk => false,
+                BufferStorage::Auto => auto_storage_is_memory(estimated, physical_ram()),
+            };
         let (storage, storage_label) = if use_memory {
             (Storage::Memory, "memory")
         } else {
-            (
-                Storage::Disk(self.buffer_root(s).join(epoch_id.to_string())),
-                "disk",
-            )
+            (Storage::Disk(disk_root.join(epoch_id.to_string())), "disk")
         };
         tracing::info!(
             "buffer: {} s, ~{} MB estimated, {} storage",

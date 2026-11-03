@@ -225,6 +225,13 @@ fn run_job(job: Job, caps: &CapabilityCache, sink: &EventSink) {
                             eta_seconds: 0.0,
                             attempt,
                         }));
+                        // The clip's folder must still be the one the job planned for
+                        // before the original goes to the Recycle Bin.
+                        if let Err(e) = plan.check_unmoved() {
+                            let _ = std::fs::remove_file(&plan.output);
+                            fail(sink, id, e, on_done);
+                            return;
+                        }
                         if let Err(e) = edit::replace_original(
                             &plan.input,
                             &plan.output,

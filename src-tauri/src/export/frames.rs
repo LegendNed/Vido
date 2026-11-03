@@ -276,6 +276,14 @@ pub fn export_wav_tracks(input: &Path, dir: &Path) -> AppResult<Vec<PathBuf>> {
     if info.audio.is_empty() {
         return Err(AppError::invalid("path", "the clip has no audio"));
     }
+    // An existing link here (planted in a shared clips folder) would send the
+    // WAV files into whatever folder it points at.
+    if crate::util::is_link(dir) {
+        return Err(AppError::invalid(
+            "path",
+            format!("{} is a link, not a folder", dir.display()),
+        ));
+    }
     std::fs::create_dir_all(dir)?;
     let mut written = Vec::new();
     for (i, (_, t)) in info.audio.iter().enumerate() {

@@ -113,6 +113,24 @@ pub fn move_to_recycle_bin(path: &Path) -> std::io::Result<()> {
 
 pub const MEDIA_EXTENSIONS: [&str; 4] = ["mp4", "mkv", "webm", "mov"];
 
+/// Whether `path` itself is a link (an NTFS junction, symbolic link or mount
+/// point) rather than a real file or folder. Vido doesn't follow these inside its
+/// own folders: in a folder another Windows account can write, one could point
+/// Vido's deletes, moves or writes somewhere else.
+pub fn is_link(path: &Path) -> bool {
+    let Ok(m) = std::fs::symlink_metadata(path) else {
+        return false;
+    };
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+    }
+    #[cfg(not(windows))]
+    m.file_type().is_symlink()
+}
+
 pub fn is_media_file(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
@@ -133,6 +151,28 @@ pub fn fmt_duration(secs: f64) -> String {
 mod tests {
     use super::*;
     use chrono::TimeZone;
+
+    #[cfg(windows)]
+    #[test]
+    fn junctions_count_as_links() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        let junction = dir.path().join("junction");
+        std::fs::create_dir(&real).unwrap();
+        // Junctions need no privilege (unlike symbolic links).
+        let made = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(&junction)
+            .arg(&real)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+        assert!(!is_link(&real));
+        assert!(is_link(&junction));
+        // Followed by is_dir, which is why Vido checks explicitly.
+        assert!(junction.is_dir());
+        assert!(!is_link(&dir.path().join("missing")));
+    }
 
     #[test]
     fn renders_default_template() {

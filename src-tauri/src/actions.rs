@@ -371,21 +371,34 @@ fn move_to_output(state: &AppState, staged: &Path) -> AppResult<PathBuf> {
 }
 
 /// Clips left in the staging folder (Vido closed while re-encoding) go to the
-/// clips folder as they are.
+/// clips folder as they are. Only real (not linked) folders are searched and only
+/// real video files are moved, so a link planted in a shared cache folder can't
+/// make Vido move other files.
 pub fn recover_staged(state: &AppState) {
     let dir = Engine::staging_dir(&state.settings.get(), &state.paths);
+    if crate::util::is_link(&dir) {
+        tracing::warn!("{} is a link: staged clips not recovered", dir.display());
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(&dir) else {
         return;
     };
-    // Clips of a game are staged in its folder.
+    // `DirEntry::file_type` describes the entry itself (a link is neither a
+    // file nor a folder here), and clips of a game are staged in its folder.
+    let is_clip = |e: &std::fs::DirEntry| {
+        e.file_type().is_ok_and(|t| t.is_file())
+            && !crate::util::is_link(&e.path())
+            && crate::util::is_media_file(&e.path())
+    };
     let mut files = Vec::new();
-    for p in entries.flatten().map(|e| e.path()) {
-        if p.is_dir() {
+    for e in entries.flatten() {
+        let p = e.path();
+        if e.file_type().is_ok_and(|t| t.is_dir()) && !crate::util::is_link(&p) {
             if let Ok(inner) = std::fs::read_dir(&p) {
-                files.extend(inner.flatten().map(|e| e.path()).filter(|p| p.is_file()));
+                files.extend(inner.flatten().filter(is_clip).map(|e| e.path()));
             }
             let _ = std::fs::remove_dir(&p);
-        } else if p.is_file() {
+        } else if is_clip(&e) {
             files.push(p);
         }
     }
@@ -516,6 +529,7 @@ pub fn open_clips_folder(app: &AppHandle) {
 }
 
 pub fn quit(app: &AppHandle) {
+    crate::ui::save_window_placement(app);
     if let Some(state) = app.try_state::<AppState>() {
         state.exports.cancel_all();
         state.engine.shutdown();

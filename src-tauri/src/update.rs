@@ -249,9 +249,12 @@ fn staged_package(app: &AppHandle, update: &Update) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// Installs a verified package: the installer (it exits Vido and restarts it), or
-/// the portable file swap followed by a restart.
+/// Installs a package: the installer (it exits Vido and restarts it), or the
+/// portable file swap followed by a restart. The signature is checked here, so
+/// no caller can install bytes that don't verify (the portable swap doesn't go
+/// through the plugin's `install`, which checks it too).
 fn apply(app: &AppHandle, update: &Update, bytes: &[u8]) -> AppResult<()> {
+    update.verify(bytes).map_err(update_error)?;
     let _ = std::fs::remove_dir_all(staging_dir(app));
     let state = app.state::<AppState>();
     tracing::info!("installing update {}", update.version);
@@ -260,6 +263,7 @@ fn apply(app: &AppHandle, update: &Update, bytes: &[u8]) -> AppResult<()> {
         state.paths.data_dir.join(UPDATED_MARKER),
         env!("CARGO_PKG_VERSION"),
     );
+    crate::ui::save_window_placement(app);
     state.engine.shutdown();
     if state.paths.portable {
         swap_portable_files(bytes, &state.paths.exe_dir)?;
@@ -292,6 +296,8 @@ pub fn install_staged(app: &AppHandle) {
             let _ = std::fs::remove_dir_all(&dir);
         }
         Ok(Some(update)) => match std::fs::read(dir.join("package.bin")) {
+            // `apply` refuses a package whose signature doesn't verify; the staged
+            // copy is then dropped.
             Ok(bytes) => {
                 if let Err(e) = apply(app, &update, &bytes) {
                     tracing::warn!("{}", e.message);

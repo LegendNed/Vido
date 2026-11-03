@@ -174,9 +174,12 @@ pub fn get_default_settings() -> Settings {
 }
 
 /// Validates, persists and applies new settings (hotkeys, autostart, HUD,
-/// logging, capture restart when needed).
-pub fn apply_settings_change(app: &AppHandle, new: Settings) -> AppResult<Settings> {
+/// logging, capture restart when needed). A new or changed post-save command
+/// needs the user's yes in a native dialog first, whichever command sent it
+/// (settings page, first-run setup, ...).
+pub fn apply_settings_change(app: &AppHandle, mut new: Settings) -> AppResult<Settings> {
     let state = app.state::<AppState>();
+    confirm_run_command(app, &state.settings.get(), &mut new);
     let old = state.settings.replace(new.clone())?;
     if old.advanced.log_level != new.advanced.log_level {
         crate::logging::set_level(new.advanced.log_level);
@@ -214,13 +217,7 @@ pub fn apply_settings_change(app: &AppHandle, new: Settings) -> AppResult<Settin
 
 #[tauri::command]
 pub async fn update_settings(app: AppHandle, settings: Settings) -> AppResult<Settings> {
-    blocking(move || {
-        let mut settings = settings;
-        let old = app.state::<AppState>().settings.get();
-        confirm_run_command(&app, &old, &mut settings);
-        apply_settings_change(&app, settings)
-    })
-    .await
+    blocking(move || apply_settings_change(&app, settings)).await
 }
 
 #[tauri::command]

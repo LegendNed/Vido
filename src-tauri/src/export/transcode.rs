@@ -144,12 +144,24 @@ impl Ctx<'_> {
     }
 }
 
+/// The size and pixel format a video buffer source was set up with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct VideoShape {
+    pub width: u32,
+    pub height: u32,
+    pub format: i32,
+}
+
 /// Decodes everything currently available from `dec` into graph source `src`.
+/// For video, `shape` is what the source expects: a frame of another size or
+/// format (a clip that changes resolution partway) stops the export, since the
+/// crop and blur offsets were checked against the first size.
 pub(super) fn decode_into(
     dec: &mut CodecCtx,
     pkt: Option<&Packet>,
     graph: &mut FilterGraph,
     src: usize,
+    shape: Option<VideoShape>,
 ) -> AppResult<()> {
     let r = dec.send_packet(pkt);
     if r < 0 && !av::is_eagain(r) && !av::is_eof(r) {
@@ -167,6 +179,24 @@ pub(super) fn decode_into(
             let p = f.as_mut_ptr();
             if (*p).pts == av::NOPTS {
                 (*p).pts = (*p).best_effort_timestamp;
+            }
+        }
+        if let Some(want) = shape {
+            let got = VideoShape {
+                width: f.width(),
+                height: f.height(),
+                // SAFETY: a decoded frame's format is a plain field.
+                format: unsafe { (*f.as_mut_ptr()).format },
+            };
+            if got != want {
+                return Err(AppError::new(
+                    ErrorCode::Export,
+                    format!(
+                        "the clip changes size partway through ({}×{} → {}×{})",
+                        want.width, want.height, got.width, got.height
+                    ),
+                )
+                .with_hint("Clips that switch resolution mid-way can't be edited or re-encoded."));
             }
         }
         graph.push(src, Some(&mut f))?;
@@ -273,6 +303,7 @@ pub fn run(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(f64, f64),
 ) -> AppResult<RunStats> {
+    plan.check_unmoved()?;
     let tmp = partial_path(&plan.output);
     let result = if matches!(plan.video, VideoPlan::Gif { .. }) {
         super::gif::run(plan, &tmp, cancel, progress).map(|()| Some("gif".to_string()))
@@ -281,6 +312,10 @@ pub fn run(
     };
     match result {
         Ok(encoder) => {
+            if let Err(e) = plan.check_unmoved() {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
             if plan.output.exists() {
                 std::fs::remove_file(&plan.output)?;
             }
@@ -305,6 +340,7 @@ fn run_inner(
     progress: &mut dyn FnMut(f64, f64),
 ) -> AppResult<Option<String>> {
     let mut dmx = Demuxer::open(&plan.input)?;
+    super::check_same_streams(&dmx, &plan.info)?;
     let info = &plan.info;
     let v = info
         .video
@@ -341,6 +377,7 @@ fn run_inner(
     let mut vdec = None;
     let mut venc = None;
     let mut vsrc = 0;
+    let mut vshape = None;
     let mut vsink = 0;
     let mut total_frames = 0.0;
     if let VideoPlan::Encode {
@@ -389,6 +426,11 @@ fn run_inner(
             )
         };
         vsrc = graph.add_video_src("v_in", dw, dh, dfmt, vtb, sar)?;
+        vshape = Some(VideoShape {
+            width: dw,
+            height: dh,
+            format: dfmt,
+        });
         vsink = graph.add_video_sink("v_out")?;
         parts.extend(video_graph(
             s_abs,
@@ -624,7 +666,7 @@ fn run_inner(
                     }
                     if !video_done {
                         if let (Some(dec), Some(g)) = (vdec.as_mut(), ctx.graph.as_mut()) {
-                            decode_into(dec, Some(&pkt), g, vsrc)?;
+                            decode_into(dec, Some(&pkt), g, vsrc, vshape)?;
                         }
                         ctx.drain_video()?;
                     }
@@ -636,7 +678,7 @@ fn run_inner(
             if let Some((dec, src)) = adecs.get_mut(&si) {
                 if !(t.is_finite() && t > end_abs + 1.0) {
                     if let Some(g) = ctx.graph.as_mut() {
-                        decode_into(dec, Some(&pkt), g, *src)?;
+                        decode_into(dec, Some(&pkt), g, *src, None)?;
                     }
                     ctx.drain_audio()?;
                 }
@@ -664,11 +706,11 @@ fn run_inner(
     // ---- Flush decoders → filters → encoders → muxer
     if let Some(g) = ctx.graph.as_mut() {
         if let Some(dec) = vdec.as_mut() {
-            decode_into(dec, None, g, vsrc)?;
+            decode_into(dec, None, g, vsrc, vshape)?;
             g.push(vsrc, None)?;
         }
         for (dec, src) in adecs.values_mut() {
-            decode_into(dec, None, g, *src)?;
+            decode_into(dec, None, g, *src, None)?;
             g.push(*src, None)?;
         }
     }

@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::encode::video::Rate;
-use crate::error::{AppError, AppResult};
+use crate::error::{AppError, AppResult, ErrorCode};
 use crate::settings::{
     AudioCodec, Container, EncoderPreference, QualityPreset, RateMode, ScalePreset, VideoCodec,
     ALLOWED_FPS,
@@ -252,9 +252,68 @@ pub struct Plan {
     pub container: Container,
     /// Set for target-size mode (used for retries).
     pub target_bytes: Option<u64>,
+    /// Where the input and the output folder really were when the job was
+    /// planned (links resolved); see [`Plan::check_unmoved`].
+    pub resolved: Resolved,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Resolved {
+    pub input: Option<PathBuf>,
+    pub output_dir: Option<PathBuf>,
+}
+
+impl Resolved {
+    fn of(input: &Path, output: &Path) -> Self {
+        Self {
+            input: crate::paths::dunce_canonical(input),
+            output_dir: output.parent().and_then(crate::paths::dunce_canonical),
+        }
+    }
+}
+
+/// Fails when the file reopened for a queued job no longer has the streams the
+/// job was planned with (replaced in the meantime, e.g. by a Save & override
+/// that dropped audio tracks): their indices would point past its streams.
+pub(crate) fn check_same_streams(dmx: &crate::av::Demuxer, planned: &MediaInfo) -> AppResult<()> {
+    let now = probe::describe(dmx)?;
+    let ids = |i: &MediaInfo| {
+        let mut v: Vec<(usize, String)> =
+            i.audio.iter().map(|(n, t)| (*n, t.codec.clone())).collect();
+        if let Some(vs) = &i.video {
+            v.push((vs.index, vs.codec_name.clone()));
+        }
+        v
+    };
+    if ids(&now) != ids(planned) {
+        return Err(AppError::new(
+            ErrorCode::Export,
+            "the clip changed while the export was waiting",
+        )
+        .with_hint("Export it again."));
+    }
+    Ok(())
 }
 
 impl Plan {
+    /// Fails when the input or the output folder now resolves somewhere else than
+    /// when the job was planned (a folder swapped for a link while the export
+    /// waited in the queue), so writes and the override's recycle don't follow it.
+    pub fn check_unmoved(&self) -> AppResult<()> {
+        let now = Resolved::of(&self.input, &self.output);
+        let moved = |then: &Option<PathBuf>, now: Option<PathBuf>| then.is_some() && *then != now;
+        if moved(&self.resolved.input, now.input)
+            || moved(&self.resolved.output_dir, now.output_dir)
+        {
+            return Err(AppError::new(
+                ErrorCode::Io,
+                "the clip's folder changed while the export was waiting",
+            )
+            .with_hint("Nothing was written. Export the clip again."));
+        }
+        Ok(())
+    }
+
     pub fn output_duration(&self) -> f64 {
         ((self.end - self.effective_start) / self.speed).max(0.0)
     }
@@ -763,7 +822,9 @@ fn finish_plan(
         fade_out: req.fade_out,
         container: req.container,
         target_bytes: None,
+        resolved: Resolved::default(),
     };
+    plan.resolved = Resolved::of(&plan.input, &plan.output);
     if req.rate_mode == RateMode::TargetSize && !req.gif {
         let audio_kbps = plan.total_audio_kbps(|i| source_audio_kbps(info, i));
         let kbps = bitrate::bitrate_for_target_size(
