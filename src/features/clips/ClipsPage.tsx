@@ -1,5 +1,13 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { Icon } from "../../components/Icon";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -14,7 +22,7 @@ import {
 } from "../../components/controls";
 import { Button as UiButton } from "../../components/ui/button";
 import { Input } from "../../components/ui/misc";
-import { formatBytes, formatDate, formatDuration } from "../../lib/format";
+import { clamp, formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { useEvent } from "../../lib/tauri/events";
 import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
@@ -42,7 +50,7 @@ import {
   type ClipView,
 } from "./clipView";
 import { ClipViewer } from "./ClipViewer";
-import { clipSrc, dragOut } from "./media";
+import { clipSrc, dragOut, unloadVideo } from "./media";
 
 /** `open`: a clip to show in the viewer right away (e.g. picked on the Overview page). */
 export function ClipsPage({ open }: { open?: string | null }) {
@@ -523,10 +531,23 @@ const ClipCard = memo(function ClipCard({
     if (selecting) onToggle(c.path);
     else onPlay(c.path);
   };
+  // Hover preview: after a short hover the clip plays muted over the thumbnail,
+  // and moving across it scrubs (left edge = start, right edge = end).
+  const [preview, setPreview] = useState<number | null>(null);
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const where = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return clamp((e.clientX - r.left) / r.width, 0, 1);
+  };
+  const stopPreview = () => {
+    window.clearTimeout(hoverTimer.current);
+    setPreview(null);
+  };
+  useEffect(() => stopPreview, []);
   return (
     <div className={`card clip-card${checked ? " selected" : ""}`}>
       <div
-        className="clip-thumb"
+        className={`clip-thumb${preview !== null ? " previewing" : ""}`}
         role="button"
         tabIndex={0}
         title={selecting ? "Select" : "Play · drag into Discord or a folder"}
@@ -538,7 +559,21 @@ const ClipCard = memo(function ClipCard({
         onKeyDown={(e) => {
           if (e.key === "Enter") activate();
         }}
+        onMouseEnter={(e) => {
+          if (selecting) return;
+          const at = where(e);
+          window.clearTimeout(hoverTimer.current);
+          hoverTimer.current = window.setTimeout(() => {
+            setPreview(at);
+          }, 450);
+        }}
+        onMouseMove={(e) => {
+          if (preview !== null) setPreview(where(e));
+        }}
+        onMouseLeave={stopPreview}
+        onMouseDown={stopPreview}
       >
+        {preview !== null && <ClipPreview clip={c} at={preview} />}
         {selecting ? (
           <span className="clip-check">
             <Checkbox
@@ -595,3 +630,41 @@ const ClipCard = memo(function ClipCard({
     </div>
   );
 });
+
+/**
+ * A muted inline playback of `clip` for the card's hover preview, seeked to
+ * fraction `at` of its length whenever that changes. Lets go of the file when
+ * it goes away (so the clip can still be deleted or replaced).
+ */
+function ClipPreview({ clip, at }: { clip: ClipInfo; at: number }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    return () => {
+      if (v) unloadVideo(v);
+    };
+  }, []);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const seek = () => {
+      const d = Number.isFinite(v.duration) ? v.duration : clip.durationSec;
+      if (d > 0 && !v.seeking) v.currentTime = at * d;
+    };
+    if (v.readyState >= 1) seek();
+    else v.addEventListener("loadedmetadata", seek, { once: true });
+  }, [at, clip.durationSec]);
+  return (
+    <video
+      ref={ref}
+      className="clip-preview"
+      src={clipSrc(clip)}
+      muted
+      autoPlay
+      loop
+      playsInline
+      preload="auto"
+      aria-hidden
+    />
+  );
+}
