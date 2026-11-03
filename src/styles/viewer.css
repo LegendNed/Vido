@@ -37,11 +37,11 @@
     z-index: 1;
     display: flex;
     justify-content: flex-end;
-    height: 32px;
+    /* The page header's height and right padding, so the buttons sit exactly
+       over its own. */
+    height: 56px;
+    padding-right: 12px;
     color: #fff;
-  }
-  .overlay-titlebar > div {
-    margin-right: 0;
   }
 
   .viewer-backdrop {
@@ -51,14 +51,14 @@
     display: grid;
     place-items: center;
     /* Room at the top for the title bar strip (OverlayTitleBar). */
-    padding: 40px 24px 24px;
+    padding: 56px 24px 24px;
     background: rgba(0, 0, 0, 0.6);
     animation: viewer-fade 0.16s ease-out;
   }
   /* A floating 16:9 dialog, as large as the window allows. */
   .viewer {
     position: relative;
-    width: min(100%, calc((100vh - 64px) * 16 / 9));
+    width: min(100%, calc((100vh - 80px) * 16 / 9));
     aspect-ratio: 16 / 9;
     max-height: 100%;
     overflow: hidden;

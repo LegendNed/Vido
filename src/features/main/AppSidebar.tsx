@@ -127,6 +127,7 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const status = useApp((s) => s.status);
   const game = useGame();
   const onlyInGames = useApp((s) => s.settings?.capture.bufferOnlyInGames ?? false);
+  const bufferSeconds = useApp((s) => s.settings?.capture.bufferSeconds ?? 60);
   const idle = useIdlePhrase();
   if (!status) return null;
   const activity = game ? `Playing ${game}` : idle;
@@ -146,7 +147,8 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const counter = status.recording
     ? formatTime(status.recording.elapsedSeconds, 0)
     : live
-      ? `${Math.floor(status.bufferedSeconds)} s`
+      ? // Padded with figure spaces (one digit wide) to the buffer length's digits.
+        `${String(Math.floor(status.bufferedSeconds)).padStart(String(bufferSeconds).length, "\u2007")} s`
       : null;
   const size = memory ? formatBytes(status.sizeBytes) : null;
   const text = [label, counter, size].filter(Boolean).join(" · ");
@@ -189,7 +191,7 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
             {counter && (
               <>
                 <span className="px-1">·</span>
-                <span className="inline-block min-w-[4ch] text-right tabular-nums">{counter}</span>
+                <span className="whitespace-pre tabular-nums">{counter}</span>
               </>
             )}
             {size && (

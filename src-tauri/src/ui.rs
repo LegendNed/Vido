@@ -97,7 +97,18 @@ fn build_main(app: &AppHandle, init: serde_json::Value) {
         }
     };
     if let Some(p) = &saved {
-        let _ = w.set_size(PhysicalSize::new(p.width, p.height));
+        // The saved size is the outer one; `set_size` takes the inner size.
+        let frame = match (w.outer_size(), w.inner_size()) {
+            (Ok(o), Ok(i)) => (
+                o.width.saturating_sub(i.width),
+                o.height.saturating_sub(i.height),
+            ),
+            _ => (0, 0),
+        };
+        let _ = w.set_size(PhysicalSize::new(
+            p.width.saturating_sub(frame.0),
+            p.height.saturating_sub(frame.1),
+        ));
         let _ = w.set_position(PhysicalPosition::new(p.x, p.y));
         if p.maximized {
             let _ = w.maximize();
@@ -128,7 +139,7 @@ fn build_main(app: &AppHandle, init: serde_json::Value) {
     });
 }
 
-/// The main window's last normal (not minimized or fullscreen) bounds, in
+/// The main window's last normal (not minimized or fullscreen) outer bounds, in
 /// physical pixels, kept in `window.json` next to the settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct WindowPlacement {
@@ -171,7 +182,7 @@ impl WindowPlacement {
                 return;
             }
         }
-        let (Ok(pos), Ok(size)) = (w.outer_position(), w.inner_size()) else {
+        let (Ok(pos), Ok(size)) = (w.outer_position(), w.outer_size()) else {
             return;
         };
         *last = Some(Self {
