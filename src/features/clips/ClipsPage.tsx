@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { Icon } from "../../components/Icon";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -51,7 +51,9 @@ export function ClipsPage({ open }: { open?: string | null }) {
   /** Path of the clip open in the viewer. */
   const [viewing, setViewing] = useState<string | null>(open ?? null);
   const notify = useApp((s) => s.notify);
-  const status = useApp((s) => s.status);
+  // Only what the page needs from the buffer status: the full status changes
+  // several times a second, which would re-render every card.
+  const canSave = useApp((s) => s.status?.state === "buffering" || s.status?.state === "paused");
   const info = useApp((s) => s.info);
   const saveKey = useApp((s) => s.settings?.hotkeys.saveClip);
   const openEditor = useApp((s) => s.openEditor);
@@ -107,7 +109,6 @@ export function ClipsPage({ open }: { open?: string | null }) {
     }
   };
 
-  const canSave = status?.state === "buffering" || status?.state === "paused";
   const root = info?.outputDir;
   // Games with clips, for the filter (alphabetical; "No game" last).
   const games = useMemo(() => {
@@ -153,14 +154,14 @@ export function ClipsPage({ open }: { open?: string | null }) {
   const shown = useMemo(() => groups.flatMap((g) => g.clips), [groups]);
   const viewIndex = viewing ? shown.findIndex((c) => c.path === viewing) : -1;
 
-  const toggle = (path: string) => {
+  const toggle = useCallback((path: string) => {
     setSelected((cur) => {
       const next = new Set(cur ?? []);
       if (next.has(path)) next.delete(path);
       else next.add(path);
       return next;
     });
-  };
+  }, []);
   const chosen = shown.filter((c) => selected?.has(c.path));
   const allFavorite = chosen.length > 0 && chosen.every((c) => c.favorite);
   const bulk = async (fn: (c: ClipInfo) => Promise<unknown>, done?: string) => {
@@ -337,87 +338,16 @@ export function ClipsPage({ open }: { open?: string | null }) {
                 {g.clips
                   .filter((c) => c !== featured)
                   .map((c) => (
-                    <div
+                    <ClipCard
                       key={c.path}
-                      className={`card clip-card${selected?.has(c.path) ? " selected" : ""}`}
-                    >
-                      <div
-                        className="clip-thumb"
-                        role="button"
-                        tabIndex={0}
-                        title={selected ? "Select" : "Play · drag into Discord or a folder"}
-                        {...(selected ? {} : dragOut(c.path))}
-                        style={
-                          c.thumbnail
-                            ? { backgroundImage: `url("${convertFileSrc(c.thumbnail)}")` }
-                            : undefined
-                        }
-                        onClick={() => {
-                          if (selected) toggle(c.path);
-                          else setViewing(c.path);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key !== "Enter") return;
-                          if (selected) toggle(c.path);
-                          else setViewing(c.path);
-                        }}
-                      >
-                        {selected ? (
-                          <span className="clip-check">
-                            <Checkbox
-                              checked={selected.has(c.path)}
-                              onChange={() => {
-                                toggle(c.path);
-                              }}
-                            />
-                          </span>
-                        ) : (
-                          <div className="play">
-                            <Icon name="play" size={26} />
-                          </div>
-                        )}
-                        <span className="duration">{formatDuration(c.durationSec)}</span>
-                      </div>
-                      <div className="clip-meta">
-                        <div className="ellipsis" title={c.fileName}>
-                          {c.fileName}
-                        </div>
-                        <div className="row small muted">
-                          <span>{formatDate(c.modifiedMs)}</span>
-                          <span className="spacer" />
-                          <span>{formatBytes(c.sizeBytes)}</span>
-                        </div>
-                        <div className="clip-tags">
-                          {clipGame(c.path, root) && (
-                            <Badge tone="accent">{clipGame(c.path, root)}</Badge>
-                          )}
-                          <Badge>
-                            {c.height}p{Math.round(c.fps)}
-                          </Badge>
-                          <Badge>{c.videoCodec.toUpperCase()}</Badge>
-                          {c.audioTracks.length > 0 && (
-                            <Badge>
-                              {c.audioTracks.length} audio track
-                              {c.audioTracks.length > 1 ? "s" : ""}
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                      <div className="clip-actions">
-                        <Button
-                          small
-                          variant="ghost"
-                          icon="scissors"
-                          onClick={() => {
-                            openEditor(c.path);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <span className="spacer" />
-                        <ClipActions clip={c} />
-                      </div>
-                    </div>
+                      clip={c}
+                      game={clipGame(c.path, root)}
+                      selecting={selected !== null}
+                      checked={selected?.has(c.path) ?? false}
+                      onToggle={toggle}
+                      onPlay={setViewing}
+                      onEdit={openEditor}
+                    />
                   ))}
               </div>
             </section>
@@ -567,3 +497,101 @@ export function ClipsPage({ open }: { open?: string | null }) {
     </div>
   );
 }
+
+/**
+ * One clip in the grid. Memoized: it re-renders only when its clip or its
+ * selection state changes, not on every page update.
+ */
+const ClipCard = memo(function ClipCard({
+  clip: c,
+  game,
+  selecting,
+  checked,
+  onToggle,
+  onPlay,
+  onEdit,
+}: {
+  clip: ClipInfo;
+  game: string | null;
+  selecting: boolean;
+  checked: boolean;
+  onToggle: (path: string) => void;
+  onPlay: (path: string) => void;
+  onEdit: (path: string) => void;
+}) {
+  const activate = () => {
+    if (selecting) onToggle(c.path);
+    else onPlay(c.path);
+  };
+  return (
+    <div className={`card clip-card${checked ? " selected" : ""}`}>
+      <div
+        className="clip-thumb"
+        role="button"
+        tabIndex={0}
+        title={selecting ? "Select" : "Play · drag into Discord or a folder"}
+        {...(selecting ? {} : dragOut(c.path))}
+        style={
+          c.thumbnail ? { backgroundImage: `url("${convertFileSrc(c.thumbnail)}")` } : undefined
+        }
+        onClick={activate}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") activate();
+        }}
+      >
+        {selecting ? (
+          <span className="clip-check">
+            <Checkbox
+              checked={checked}
+              onChange={() => {
+                onToggle(c.path);
+              }}
+            />
+          </span>
+        ) : (
+          <div className="play">
+            <Icon name="play" size={26} />
+          </div>
+        )}
+        <span className="duration">{formatDuration(c.durationSec)}</span>
+      </div>
+      <div className="clip-meta">
+        <div className="ellipsis" title={c.fileName}>
+          {c.fileName}
+        </div>
+        <div className="row small muted">
+          <span>{formatDate(c.modifiedMs)}</span>
+          <span className="spacer" />
+          <span>{formatBytes(c.sizeBytes)}</span>
+        </div>
+        <div className="clip-tags">
+          {game && <Badge tone="accent">{game}</Badge>}
+          <Badge>
+            {c.height}p{Math.round(c.fps)}
+          </Badge>
+          <Badge>{c.videoCodec.toUpperCase()}</Badge>
+          {c.audioTracks.length > 0 && (
+            <Badge>
+              {c.audioTracks.length} audio track
+              {c.audioTracks.length > 1 ? "s" : ""}
+            </Badge>
+          )}
+        </div>
+      </div>
+      <div className="clip-actions">
+        <Button
+          small
+          variant="ghost"
+          icon="scissors"
+          onClick={() => {
+            onEdit(c.path);
+          }}
+        >
+          Edit
+        </Button>
+        <span className="spacer" />
+        <ClipActions clip={c} />
+      </div>
+    </div>
+  );
+});

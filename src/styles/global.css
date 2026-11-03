@@ -257,6 +257,10 @@
     display: flex;
     flex-direction: column;
     cursor: default;
+    /* Off-screen cards skip layout and paint (a library can hold hundreds);
+       `auto` keeps each card's last rendered height as its placeholder. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
     transition:
       background 0.15s,
       border-color 0.15s,
