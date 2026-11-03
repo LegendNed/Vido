@@ -68,3 +68,26 @@ export function WindowControls() {
     </div>
   );
 }
+
+/**
+ * The window's title bar while the viewer or editor covers the page: a drag
+ * strip (double-click maximizes) with the caption buttons, so the window can
+ * still be moved, minimized, maximized and closed.
+ */
+export function OverlayTitleBar() {
+  return (
+    <div
+      data-tauri-drag-region
+      className="overlay-titlebar theme-dark"
+      onMouseDown={(e) => {
+        // Not a click on the backdrop (which closes the viewer or editor).
+        e.stopPropagation();
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+      }}
+    >
+      <WindowControls />
+    </div>
+  );
+}

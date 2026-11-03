@@ -133,20 +133,27 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const waitingForGame = onlyInGames;
   const live = status.state === "buffering";
   const memory = status.state !== "stopped" && status.sizeBytes > 0;
-  const text = [
-    status.recording
-      ? `Recording ${formatTime(status.recording.elapsedSeconds, 0)}`
-      : live
-        ? `Buffering · ${Math.floor(status.bufferedSeconds)} s`
-        : status.state === "stopped"
-          ? waitingForGame
-            ? "Waiting for a game"
-            : "Buffer off"
-          : status.state.charAt(0).toUpperCase() + status.state.slice(1),
-    memory ? formatBytes(status.sizeBytes) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const label = status.recording
+    ? "Recording"
+    : live
+      ? "Buffering"
+      : status.state === "stopped"
+        ? waitingForGame
+          ? "Waiting for a game"
+          : "Buffer off"
+        : status.state.charAt(0).toUpperCase() + status.state.slice(1);
+  // Counting numbers in fixed-width digits and slots, so the line doesn't shift.
+  const counter = status.recording
+    ? formatTime(status.recording.elapsedSeconds, 0)
+    : live
+      ? `${Math.floor(status.bufferedSeconds)} s`
+      : null;
+  const size = memory ? formatBytes(status.sizeBytes) : null;
+  const text = [label, counter, size].filter(Boolean).join(" · ");
+  const dropped =
+    status.droppedFrames > 0
+      ? `${status.droppedFrames} ${status.droppedFrames === 1 ? "frame" : "frames"} dropped: the encoder or GPU couldn't keep up for a moment`
+      : null;
   const video = [
     status.width > 0 ? `${status.width}×${status.height} @ ${Math.round(status.fps)} fps` : null,
     status.videoBitrateKbps > 0 ? formatBitrate(status.videoBitrateKbps) : null,
@@ -177,11 +184,33 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
       {dot}
       {!collapsed && (
         <div className="min-w-0">
-          <div
-            className="truncate font-medium"
-            title={memory ? `Buffer memory in ${status.storage}` : undefined}
-          >
-            {text}
+          <div className="flex items-center font-medium whitespace-nowrap">
+            <span className="truncate">{label}</span>
+            {counter && (
+              <>
+                <span className="px-1">·</span>
+                <span className="inline-block min-w-[4ch] text-right tabular-nums">{counter}</span>
+              </>
+            )}
+            {size && (
+              <>
+                <span className="px-1">·</span>
+                <span
+                  className="inline-block min-w-[7.5ch] tabular-nums"
+                  title={`Buffer memory in ${status.storage}`}
+                >
+                  {size}
+                </span>
+              </>
+            )}
+            {dropped && (
+              <span
+                role="img"
+                aria-label={dropped}
+                title={dropped}
+                className="ml-1 size-2 shrink-0 cursor-help rounded-full bg-orange-500"
+              />
+            )}
           </div>
           {details.map((d) => (
             <div
@@ -195,9 +224,6 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
           <div className="truncate font-medium" title={activity}>
             {activity}
           </div>
-          {status.droppedFrames > 0 && (
-            <div className="truncate text-warning">{status.droppedFrames} frames dropped</div>
-          )}
         </div>
       )}
     </div>

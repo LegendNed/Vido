@@ -204,7 +204,10 @@ export function GeneralPage() {
             }}
           />
         </Field>
-        <Field label="Start minimized to tray">
+        <Field
+          label="Start minimized to tray"
+          description="When Vido starts with Windows. Opening it yourself always shows the window."
+        >
           <Toggle
             value={g.startMinimized}
             onChange={(v) => {

@@ -346,7 +346,8 @@ pub struct Settings {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct GeneralSettings {
-    /// Start hidden in the tray (after the first run).
+    /// When Vido starts with Windows, stay hidden in the tray (after the first run).
+    /// Opening Vido yourself always shows the window.
     pub start_minimized: bool,
     /// Closing the main window hides it to the tray instead of quitting.
     pub close_to_tray: bool,

@@ -789,7 +789,8 @@
     z-index: 46;
     display: grid;
     place-items: center;
-    padding: 20px;
+    /* Room at the top for the title bar strip (OverlayTitleBar). */
+    padding: 40px 20px 20px;
     background: rgba(0, 0, 0, 0.55);
     animation: viewer-fade 0.16s ease-out;
   }

@@ -30,20 +30,35 @@
 
   /* ---------------------------------------------------------------- viewer */
 
+  /* The window's drag strip and caption buttons above the viewer and editor. */
+  .overlay-titlebar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    height: 32px;
+    color: #fff;
+  }
+  .overlay-titlebar > div {
+    margin-right: 0;
+  }
+
   .viewer-backdrop {
     position: fixed;
     inset: 0;
     z-index: 45;
     display: grid;
     place-items: center;
-    padding: 24px;
+    /* Room at the top for the title bar strip (OverlayTitleBar). */
+    padding: 40px 24px 24px;
     background: rgba(0, 0, 0, 0.6);
     animation: viewer-fade 0.16s ease-out;
   }
   /* A floating 16:9 dialog, as large as the window allows. */
   .viewer {
     position: relative;
-    width: min(100%, calc((100vh - 48px) * 16 / 9));
+    width: min(100%, calc((100vh - 64px) * 16 / 9));
     aspect-ratio: 16 / 9;
     max-height: 100%;
     overflow: hidden;

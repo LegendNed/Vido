@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 import { useApp } from "../../stores/app";
+import { OverlayTitleBar } from "../main/WindowControls";
 import { ClipLoader } from "./Editor";
 
 /** Grow-in duration (ms) when opened from the clip preview. */
@@ -64,6 +65,7 @@ export function EditorModal() {
         if (e.target === e.currentTarget) close();
       }}
     >
+      <OverlayTitleBar />
       <div
         ref={box}
         className={`editor-modal${editor.from ? "" : " fade-in"}`}

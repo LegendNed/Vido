@@ -403,9 +403,12 @@ fn setup(
     // with the right colors.
     theme::start_watcher(&handle);
 
+    // Only a start with Windows (`--minimized`, from the autostart entry) stays in
+    // the tray, and only with "Start minimized" on: opening Vido yourself (also
+    // the installer's "Run Vido" and restarts after updates) shows the window.
     let show_window = just_updated
         || !settings.first_run_completed
-        || !(settings.general.start_minimized || start_hidden);
+        || !(settings.general.start_minimized && start_hidden);
     if show_window {
         ui::show_main(&handle, None);
     }

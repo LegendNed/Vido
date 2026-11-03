@@ -76,39 +76,147 @@ pub fn show_main(app: &AppHandle, page: Option<&str>) {
 }
 
 /// Creates the main window; `init` reaches the page as `window.__VIDO_INIT__`.
+/// It opens where it was last closed (see [`WindowPlacement`]).
 fn build_main(app: &AppHandle, init: serde_json::Value) {
-    {
-        let built = builder(app, MAIN, init)
-            .title("Vido")
-            // The page draws its own title bar (drag area and caption buttons).
-            .decorations(false)
-            .inner_size(1040.0, 700.0)
-            .min_inner_size(860.0, 560.0)
-            .center()
-            .visible(true)
-            .build();
-        match built {
-            Ok(w) => {
-                let app2 = app.clone();
-                let w2 = w.clone();
-                w.on_window_event(move |e| {
-                    if let WindowEvent::CloseRequested { api, .. } = e {
-                        let to_tray = app2
-                            .try_state::<AppState>()
-                            .is_none_or(|s| s.settings.get().general.close_to_tray);
-                        api.prevent_close();
-                        if to_tray {
-                            let _ = w2.hide();
-                            unload_later(&w2);
-                        } else {
-                            crate::actions::quit(&app2);
-                        }
-                    }
-                });
-            }
-            Err(e) => tracing::error!("could not open main window: {e}"),
+    let saved = WindowPlacement::load(app).filter(|p| p.on_a_monitor(app));
+    let mut b = builder(app, MAIN, init)
+        .title("Vido")
+        // The page draws its own title bar (drag area and caption buttons).
+        .decorations(false)
+        .inner_size(1040.0, 700.0)
+        .min_inner_size(860.0, 560.0)
+        .visible(false);
+    if saved.is_none() {
+        b = b.center();
+    }
+    let w = match b.build() {
+        Ok(w) => w,
+        Err(e) => {
+            tracing::error!("could not open main window: {e}");
+            return;
+        }
+    };
+    if let Some(p) = &saved {
+        let _ = w.set_size(PhysicalSize::new(p.width, p.height));
+        let _ = w.set_position(PhysicalPosition::new(p.x, p.y));
+        if p.maximized {
+            let _ = w.maximize();
         }
     }
+    let _ = w.show();
+    let _ = w.set_focus();
+
+    let app2 = app.clone();
+    let w2 = w.clone();
+    w.on_window_event(move |e| match e {
+        WindowEvent::Moved(_) | WindowEvent::Resized(_) => WindowPlacement::remember(&w2),
+        WindowEvent::CloseRequested { api, .. } => {
+            WindowPlacement::remember(&w2);
+            WindowPlacement::save(&app2);
+            let to_tray = app2
+                .try_state::<AppState>()
+                .is_none_or(|s| s.settings.get().general.close_to_tray);
+            api.prevent_close();
+            if to_tray {
+                let _ = w2.hide();
+                unload_later(&w2);
+            } else {
+                crate::actions::quit(&app2);
+            }
+        }
+        _ => {}
+    });
+}
+
+/// The main window's last normal (not minimized or fullscreen) bounds, in
+/// physical pixels, kept in `window.json` next to the settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct WindowPlacement {
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+    maximized: bool,
+}
+
+/// The latest placement, written to disk when the window closes or Vido quits.
+static PLACEMENT: parking_lot::Mutex<Option<WindowPlacement>> = parking_lot::Mutex::new(None);
+
+impl WindowPlacement {
+    fn file(app: &AppHandle) -> Option<std::path::PathBuf> {
+        Some(
+            app.try_state::<AppState>()?
+                .paths
+                .data_dir
+                .join("window.json"),
+        )
+    }
+
+    fn load(app: &AppHandle) -> Option<Self> {
+        let p: Self = serde_json::from_slice(&std::fs::read(Self::file(app)?).ok()?).ok()?;
+        (p.width >= 200 && p.height >= 200).then_some(p)
+    }
+
+    /// Notes the window's bounds; minimized and fullscreen ones are skipped, and a
+    /// maximized window keeps its restored size so un-maximizing still works.
+    fn remember(w: &WebviewWindow) {
+        if w.is_minimized().unwrap_or(true) || w.is_fullscreen().unwrap_or(true) {
+            return;
+        }
+        let maximized = w.is_maximized().unwrap_or(false);
+        let mut last = PLACEMENT.lock();
+        if maximized {
+            if let Some(p) = last.as_mut() {
+                p.maximized = true;
+                return;
+            }
+        }
+        let (Ok(pos), Ok(size)) = (w.outer_position(), w.inner_size()) else {
+            return;
+        };
+        *last = Some(Self {
+            x: pos.x,
+            y: pos.y,
+            width: size.width,
+            height: size.height,
+            maximized,
+        });
+    }
+
+    /// Writes the last placement (on close and on quit).
+    pub(crate) fn save(app: &AppHandle) {
+        let (Some(p), Some(file)) = (*PLACEMENT.lock(), Self::file(app)) else {
+            return;
+        };
+        if let Ok(json) = serde_json::to_vec(&p) {
+            let _ = std::fs::write(file, json);
+        }
+    }
+
+    /// Whether at least a grabbable part of the window (its top 100×40 px)
+    /// lands on a connected monitor; otherwise it opens centred.
+    fn on_a_monitor(&self, app: &AppHandle) -> bool {
+        let Ok(monitors) = app.available_monitors() else {
+            return false;
+        };
+        monitors.iter().any(|m| {
+            let (mp, ms) = (m.position(), m.size());
+            let right = mp.x + ms.width as i32;
+            let bottom = mp.y + ms.height as i32;
+            self.x + 100 > mp.x
+                && self.x < right - 100
+                && self.y >= mp.y - 10
+                && self.y + 40 < bottom
+        })
+    }
+}
+
+/// Saves the main window's placement before Vido exits.
+pub fn save_window_placement(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(MAIN) {
+        WindowPlacement::remember(&w);
+    }
+    WindowPlacement::save(app);
 }
 
 /// Closing to the tray frees the window's webview (~240 MB of WebView2 processes,

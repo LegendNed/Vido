@@ -9,6 +9,7 @@ import { clamp, formatBytes, formatDate, formatDuration, formatTime } from "../.
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import { OverlayTitleBar } from "../main/WindowControls";
 import { clipGame } from "./clipView";
 import { clipSrc, dragOut, unloadVideo } from "./media";
 
@@ -285,6 +286,7 @@ export function ClipViewer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {!fullscreen && <OverlayTitleBar />}
       <div
         className={`viewer theme-dark${hidden ? " idle" : ""}`}
         role="dialog"

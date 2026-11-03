@@ -5,7 +5,8 @@ import type { SidebarMode } from "./SidebarMode";
 
 export type GeneralSettings = { 
 /**
- * Start hidden in the tray (after the first run).
+ * When Vido starts with Windows, stay hidden in the tray (after the first run).
+ * Opening Vido yourself always shows the window.
  */
 startMinimized: boolean, 
 /**
