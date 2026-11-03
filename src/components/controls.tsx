@@ -2,7 +2,7 @@
 // wrappers (value + onChange, settings-search aware) rather than the primitives.
 
 import { CircleAlert, CircleCheck, CircleX, Info, LoaderCircle } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 
 import {
   highlight,
@@ -502,10 +502,11 @@ export function Field({
 export function Badge({
   children,
   tone,
+  ...rest
 }: {
   children: ReactNode;
   tone?: "ok" | "warn" | "err" | "accent";
-}) {
+} & Omit<ComponentProps<"span">, "children">) {
   const variant =
     tone === "ok"
       ? "success"
@@ -516,7 +517,11 @@ export function Badge({
           : tone === "accent"
             ? "default"
             : "secondary";
-  return <UiBadge variant={variant}>{children}</UiBadge>;
+  return (
+    <UiBadge variant={variant} {...rest}>
+      {children}
+    </UiBadge>
+  );
 }
 
 export function Keys({ accelerator }: { accelerator: string }) {

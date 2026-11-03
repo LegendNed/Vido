@@ -3,6 +3,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -599,19 +600,20 @@ const ClipCard = memo(function ClipCard({
           <span className="spacer" />
           <span>{formatBytes(c.sizeBytes)}</span>
         </div>
-        <div className="clip-tags">
-          {game && <Badge tone="accent">{game}</Badge>}
-          <Badge>
-            {c.height}p{Math.round(c.fps)}
-          </Badge>
-          <Badge>{c.videoCodec.toUpperCase()}</Badge>
-          {c.audioTracks.length > 0 && (
-            <Badge>
-              {c.audioTracks.length} audio track
-              {c.audioTracks.length > 1 ? "s" : ""}
-            </Badge>
-          )}
-        </div>
+        <TagRow
+          tags={[
+            ...(game ? [{ label: game, accent: true }] : []),
+            { label: `${c.height}p${Math.round(c.fps)}` },
+            { label: c.videoCodec.toUpperCase() },
+            ...(c.audioTracks.length > 0
+              ? [
+                  {
+                    label: `${c.audioTracks.length} audio track${c.audioTracks.length > 1 ? "s" : ""}`,
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
       <div className="clip-actions">
         <Button
@@ -666,5 +668,71 @@ function ClipPreview({ clip, at }: { clip: ClipInfo; at: number }) {
       preload="auto"
       aria-hidden
     />
+  );
+}
+
+/** Room kept for the "+N" chip when tags overflow. */
+const MORE_CHIP_PX = 34;
+const TAG_GAP_PX = 4;
+
+/**
+ * A clip's tags on one line: those that don't fit collapse into a "+N" chip
+ * whose tooltip lists them. Widths are measured once per set of tags, then the
+ * count follows the card's width.
+ */
+function TagRow({ tags }: { tags: { label: string; accent?: boolean }[] }) {
+  const row = useRef<HTMLDivElement>(null);
+  const widths = useRef<number[] | null>(null);
+  const [shown, setShown] = useState(tags.length);
+  const key = tags.map((t) => t.label).join("|");
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    // Measured with every tag rendered (the first layout for this set).
+    widths.current = [...el.querySelectorAll<HTMLElement>("[data-tag]")].map((t) => t.offsetWidth);
+    const fit = () => {
+      const w = widths.current ?? [];
+      const room = el.clientWidth;
+      const total = w.reduce((sum, x, i) => sum + x + (i > 0 ? TAG_GAP_PX : 0), 0);
+      if (total <= room) {
+        setShown(w.length);
+        return;
+      }
+      let used = 0;
+      let n = 0;
+      while (n < w.length && used + (w[n] ?? 0) + TAG_GAP_PX + MORE_CHIP_PX <= room) {
+        used += (w[n] ?? 0) + TAG_GAP_PX;
+        n++;
+      }
+      setShown(n);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+    };
+    // `key` stands for the tags' content (a new array each render).
+  }, [key]);
+  // A new set of tags renders in full once so it can be measured.
+  const [measuredKey, setMeasuredKey] = useState(key);
+  if (measuredKey !== key) {
+    setMeasuredKey(key);
+    setShown(tags.length);
+  }
+  const hidden = tags.slice(shown);
+  return (
+    <div ref={row} className="clip-tags">
+      {tags.slice(0, shown).map((t) => (
+        <Badge key={t.label} data-tag tone={t.accent ? "accent" : undefined}>
+          {t.label}
+        </Badge>
+      ))}
+      {hidden.length > 0 && (
+        <Badge title={hidden.map((t) => t.label).join(" · ")} className="cursor-help">
+          +{hidden.length}
+        </Badge>
+      )}
+    </div>
   );
 }

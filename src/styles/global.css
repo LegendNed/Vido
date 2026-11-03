@@ -307,6 +307,8 @@
     object-fit: cover;
     pointer-events: none;
     background: #000;
+    /* Not a hardware overlay (see .hero-frame), so object-fit applies. */
+    filter: saturate(1.0001);
   }
   .clip-thumb.previewing .play {
     opacity: 0;
