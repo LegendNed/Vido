@@ -117,3 +117,28 @@ installed when its signature matches the public key in `tauri.conf.json` →
 private key stays out of the repo. Add its content as the repository secret
 `TAURI_SIGNING_PRIVATE_KEY` (and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if it has one). Losing the
 key means existing installs can no longer verify new releases, so keep a backup.
+
+### Code signing (optional)
+
+Unsigned builds make Windows SmartScreen warn about an unknown publisher on first launch, and
+winget reviews them more slowly. Releases are signed with [SignPath](https://signpath.org)
+(free for open-source projects through the SignPath Foundation) once it's configured; until
+then the release workflow builds unsigned, as before.
+
+Signing happens _inside_ the Tauri build (`bundle.windows.signCommand` →
+[`scripts/sign-windows.ps1`](../scripts/sign-windows.ps1)), so `vido.exe`, the uninstaller and
+the installer are signed before Tauri writes the updater's `.sig` files. Signing the installer
+afterwards would break those signatures, and the in-app updater would refuse the update.
+
+To turn it on:
+
+1. Apply at the SignPath Foundation and set up the project there (an artifact configuration for a
+   single PE file, and a release signing policy).
+2. Add the repository **secret** `SIGNPATH_API_TOKEN` (a CI user's API token) and the
+   repository **variables** `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and
+   `SIGNPATH_POLICY_SLUG` (and `SIGNPATH_ARTIFACT_CONFIG` if the project's default isn't the
+   right one).
+3. Publish a release. The "Release build config" step logs "Code signing with SignPath is on".
+
+Each release sends three signing requests (app, uninstaller, installer). If the policy needs a
+manual approval, approve all three in SignPath; the build waits up to an hour for each.

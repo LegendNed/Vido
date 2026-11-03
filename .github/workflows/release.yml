@@ -55,9 +55,36 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
 
+      # Code signing (optional): with the SignPath secrets set, Tauri signs
+      # vido.exe and the installer through scripts/sign-windows.ps1 while it
+      # builds, before it writes the updater's .sig files. Without them the
+      # build is unsigned, as before.
+      - name: Release build config
+        shell: pwsh
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          $conf = Get-Content src-tauri/tauri.release.conf.json -Raw | ConvertFrom-Json
+          if ($env:SIGNPATH_API_TOKEN) {
+            $script = Join-Path $env:GITHUB_WORKSPACE "scripts/sign-windows.ps1"
+            $conf.bundle | Add-Member windows ([pscustomobject]@{
+              signCommand = [pscustomobject]@{ cmd = "pwsh"; args = @("-NoProfile", "-File", $script, "%1") }
+            })
+            Write-Host "Code signing with SignPath is on"
+          } else {
+            Write-Host "No SIGNPATH_API_TOKEN secret: building unsigned"
+          }
+          $conf | ConvertTo-Json -Depth 10 | Set-Content "$env:RUNNER_TEMP/tauri.ci.conf.json"
+
       # Updater artifacts (the installer's .sig) only in CI, where the key is.
       - name: Build installer
-        run: pnpm tauri build --config src-tauri/tauri.release.conf.json
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_POLICY_SLUG: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          SIGNPATH_ARTIFACT_CONFIG: ${{ vars.SIGNPATH_ARTIFACT_CONFIG }}
+        run: pnpm tauri build --config ${{ runner.temp }}/tauri.ci.conf.json
 
       - name: Build portable zip
         shell: pwsh
