@@ -37,6 +37,7 @@ export function SaveActions({
   release,
   restore,
   onReplaced,
+  onSaved,
 }: {
   path: string;
   state: EditState;
@@ -48,6 +49,8 @@ export function SaveActions({
   restore: () => void;
   /** The clip at `path` was replaced: reload it. */
   onReplaced: () => void;
+  /** A copy was saved with these edits (they no longer count as unsaved). */
+  onSaved: (saved: EditState) => void;
 }) {
   const notify = useApp((s) => s.notify);
   /** The saved-clip notice's buttons. */
@@ -69,6 +72,8 @@ export function SaveActions({
   // before that, so outcomes for unknown jobs are kept briefly.
   const active = useRef<{ id: string; mode: SaveEditMode } | null>(null);
   const early = useRef(new Map<string, Outcome>());
+  // The edits the running save was started with.
+  const submitted = useRef<EditState>(state);
 
   const finish = (mode: SaveEditMode, o: Outcome) => {
     active.current = null;
@@ -84,6 +89,7 @@ export function SaveActions({
         onReplaced();
       } else {
         const out = o.result.outputPath;
+        onSaved(submitted.current);
         notify(
           "info",
           `Saved ${fileName(out)}`,
@@ -126,6 +132,7 @@ export function SaveActions({
 
   const start = async (mode: SaveEditMode) => {
     setConfirming(false);
+    submitted.current = state;
     // WebView2 may keep the file open while the preview has it loaded.
     if (mode === "override") release();
     let id: string;

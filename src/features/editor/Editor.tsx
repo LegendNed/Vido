@@ -148,6 +148,19 @@ function ClipEditor({
     canUndo,
     canRedo,
   } = useHistory<EditState>(initial);
+  // Edits since the last save (or since opening) count as unsaved.
+  const [saved, setSaved] = useState(initial);
+  const setEditorDirty = useApp((st) => st.setEditorDirty);
+  const dirty = hasEdits(s, saved);
+  useEffect(() => {
+    setEditorDirty(dirty);
+  }, [dirty, setEditorDirty]);
+  useEffect(
+    () => () => {
+      setEditorDirty(false);
+    },
+    [setEditorDirty],
+  );
 
   const fps = info.fps > 0 ? info.fps : 60;
   const duration = info.durationSec;
@@ -749,6 +762,7 @@ function ClipEditor({
                 release={releaseVideo}
                 restore={restoreVideo}
                 onReplaced={onReplaced}
+                onSaved={setSaved}
               />
             }
           />

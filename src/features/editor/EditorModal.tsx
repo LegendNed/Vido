@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../stores/app";
 import { OverlayTitleBar } from "../main/WindowControls";
 import { ClipLoader } from "./Editor";
@@ -14,8 +15,15 @@ const GROW_MS = 300;
  */
 export function EditorModal() {
   const editor = useApp((s) => s.editor);
-  const close = useApp((s) => s.closeEditor);
+  const closeEditor = useApp((s) => s.closeEditor);
+  const dirty = useApp((s) => s.editorDirty);
   const defaults = useApp((s) => s.settings?.export);
+  // Closing with unsaved edits asks first.
+  const [asking, setAsking] = useState(false);
+  const close = useCallback(() => {
+    if (dirty) setAsking(true);
+    else closeEditor();
+  }, [dirty, closeEditor]);
   const box = useRef<HTMLDivElement>(null);
 
   // Grow from the preview dialog's rect (FLIP), unless motion is reduced.
@@ -46,7 +54,7 @@ export function EditorModal() {
   useEffect(() => {
     if (!editor) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (e.key !== "Escape" || e.defaultPrevented || asking) return;
       const t = e.target as HTMLElement;
       if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return;
       close();
@@ -55,7 +63,7 @@ export function EditorModal() {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [editor, close]);
+  }, [editor, close, asking]);
 
   if (!editor || !defaults) return null;
   return createPortal(
@@ -81,6 +89,21 @@ export function EditorModal() {
           onClose={close}
         />
       </div>
+      {asking && (
+        <ConfirmDialog
+          title="Discard your edits?"
+          confirmLabel="Discard"
+          onConfirm={() => {
+            setAsking(false);
+            closeEditor();
+          }}
+          onCancel={() => {
+            setAsking(false);
+          }}
+        >
+          The trim, crop, blur and other changes to this clip haven't been saved.
+        </ConfirmDialog>
+      )}
     </div>,
     document.body,
   );

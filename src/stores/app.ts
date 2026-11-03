@@ -40,6 +40,9 @@ interface AppStore {
   editor: EditorRequest | null;
   openEditor: (path: string, from?: EditorRequest["from"], at?: number) => void;
   closeEditor: () => void;
+  /** The open editor has edits that haven't been saved (closing asks first). */
+  editorDirty: boolean;
+  setEditorDirty: (dirty: boolean) => void;
   /**
    * The setup wizard was reopened (not persisted): `true` keeps the current settings
    * as its starting point, `"fresh"` follows a reset (it suggests a quality again).
@@ -91,7 +94,11 @@ export const useApp = create<AppStore>((set, get) => ({
     set({ editor: { path, from, at } });
   },
   closeEditor: () => {
-    set({ editor: null });
+    set({ editor: null, editorDirty: false });
+  },
+  editorDirty: false,
+  setEditorDirty: (editorDirty) => {
+    set({ editorDirty });
   },
 
   setRedoSetup: (redoSetup) => {
