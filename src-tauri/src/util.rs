@@ -166,7 +166,11 @@ mod tests {
             .arg(&real)
             .output()
             .unwrap();
-        assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
         assert!(!is_link(&real));
         assert!(is_link(&junction));
         // Followed by is_dir, which is why Vido checks explicitly.
