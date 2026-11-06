@@ -1,7 +1,6 @@
 import type { Option } from "../components/controls";
 import type {
   AudioCodec,
-  BufferQuality,
   BufferStorage,
   Container,
   EncoderCapabilities,
@@ -31,14 +30,6 @@ export const SCALE_OPTIONS: Option<ScalePreset>[] = [
   { value: "1440p", label: "1440p" },
   { value: "1080p", label: "1080p" },
   { value: "720p", label: "720p" },
-];
-
-export const QUALITY_OPTIONS: Option<BufferQuality>[] = [
-  { value: "low", label: "Low (smallest)" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-  { value: "ultra", label: "Ultra" },
-  { value: "custom", label: "Custom bitrate" },
 ];
 
 export const STORAGE_OPTIONS: Option<BufferStorage>[] = [
@@ -138,8 +129,6 @@ export function encoderOptions(
     return { value, label: ok ? label : `${label} - not available`, disabled: !ok };
   });
 }
-
-export const CODEC_NAMES = CODEC_LABEL;
 
 export const ENCODER_SPEED_OPTIONS: Option<EncoderSpeed>[] = [
   { value: "performance", label: "Performance" },

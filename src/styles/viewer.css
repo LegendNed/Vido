@@ -14,7 +14,6 @@
     --text-muted: rgba(255, 255, 255, 0.64);
     --faint: rgba(255, 255, 255, 0.42);
     --panel: rgba(255, 255, 255, 0.06);
-    --panel-2: rgba(255, 255, 255, 0.12);
     --panel-3: rgba(255, 255, 255, 0.2);
     --border: rgba(255, 255, 255, 0.1);
     --border-strong: rgba(255, 255, 255, 0.2);
@@ -205,9 +204,6 @@
     color: var(--text-2);
     pointer-events: none;
   }
-  .viewer-message .btn {
-    pointer-events: auto;
-  }
 
   /* ---------------------------------------------------------------- clips hero */
 
@@ -282,14 +278,6 @@
     display: flex;
     gap: 8px;
     margin-top: 10px;
-  }
-  .hero-actions .btn {
-    height: 36px;
-    padding: 0 18px;
-    font-size: 14px;
-  }
-  .hero-actions .btn.primary {
-    min-width: 120px;
   }
 
   /* ---------------------------------------------------------------- editor save */
@@ -384,14 +372,6 @@
   }
   .clip-feature .hero-actions {
     margin-top: 6px;
-  }
-  .clip-feature .hero-actions .btn {
-    height: 30px;
-    padding: 0 12px;
-    font-size: 13px;
-  }
-  .clip-feature .hero-actions .btn.primary {
-    min-width: 0;
   }
 
   /* Open / folder / copy / delete on the featured clip, top-right over the image. */

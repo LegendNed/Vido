@@ -75,8 +75,3 @@ export function captureKey(e: KeyboardEvent): KeyCapture {
   if (!key) return { kind: "unsupported" };
   return { kind: "complete", accelerator: [...mods, key].join("+") };
 }
-
-/** Splits an accelerator for display as key caps. */
-export function keyParts(accelerator: string): string[] {
-  return accelerator.split("+").filter(Boolean);
-}

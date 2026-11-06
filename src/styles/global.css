@@ -45,24 +45,6 @@
     outline-offset: 1px;
   }
 
-  /* ---------------------------------------------------------------- type ramp */
-
-  .text-caption {
-    font: 12px/16px var(--font-small);
-  }
-  .text-body-strong {
-    font-weight: 600;
-  }
-  .text-subtitle {
-    font: 600 20px/28px var(--font-display);
-  }
-  .text-title {
-    font: 600 28px/36px var(--font-display);
-  }
-  .text-title-large {
-    font: 600 40px/52px var(--font-display);
-  }
-
   /* ---------------------------------------------------------------- layout */
 
   .dot {
@@ -78,9 +60,6 @@
   }
   .dot.warn {
     background: var(--warn);
-  }
-  .dot.ok {
-    background: var(--ok);
   }
   @keyframes pulse {
     0% {
@@ -188,9 +167,6 @@
   }
   .muted {
     color: var(--text-muted);
-  }
-  .faint {
-    color: var(--faint);
   }
   .small {
     font-family: var(--font-small);
@@ -454,16 +430,6 @@
   .choice .t {
     font-weight: 600;
     margin-top: 6px;
-  }
-
-  .recorder {
-    min-width: 170px;
-    justify-content: flex-start;
-  }
-  .recorder.listening {
-    border-color: var(--brand);
-    box-shadow: 0 0 0 1px var(--brand) inset;
-    color: var(--accent-text);
   }
 
   /* ---------------------------------------------------------------- motion */

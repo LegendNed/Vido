@@ -11,6 +11,7 @@ import {
   useSearchRow,
   useSearchScope,
 } from "../lib/settingsSearch";
+import { clamp, dbFromLinear } from "../lib/format";
 import { cn } from "../lib/utils";
 import { Icon, type IconName } from "./Icon";
 import { Button as UiButton } from "./ui/button";
@@ -536,11 +537,8 @@ export function Keys({ accelerator }: { accelerator: string }) {
 
 /** Level meter: `level` and `peak` are linear 0..1. */
 export function Meter({ level, peak, width }: { level: number; peak: number; width?: number }) {
-  const toPct = (v: number) => {
-    // -60 dB .. 0 dB → 0..100 %
-    const db = v <= 0.000_01 ? -100 : 20 * Math.log10(v);
-    return Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
-  };
+  // -60 dB .. 0 dB fills the bar.
+  const toPct = (v: number) => clamp(((dbFromLinear(v) + 60) / 60) * 100, 0, 100);
   return (
     <div
       className="meter relative h-1.5 overflow-hidden rounded-full bg-muted"
