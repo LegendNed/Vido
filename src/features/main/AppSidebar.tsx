@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import idlePhrases from "../../../config/idle-phrases.json";
 import vidoIcon from "../../../config/icons/128x128.png";
 import { Icon, type IconName } from "../../components/Icon";
+import { recentDrops, type DropSample } from "../../lib/drops";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../../components/ui/misc";
 import { formatBitrate, formatBytes, formatTime } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
@@ -123,12 +124,27 @@ function useIdlePhrase(): string {
   return phrase;
 }
 
+/** Dropped frames within the buffer length that bring up the warning icon. */
+const DROP_ALERT = 100;
+
+/** Frames dropped within the last `windowSec` seconds (see `recentDrops`). */
+function useRecentDrops(total: number, windowSec: number): number {
+  const samples = useRef<DropSample[]>([]);
+  const [recent, setRecent] = useState(0);
+  useEffect(() => {
+    setRecent(recentDrops(samples.current, total, performance.now(), windowSec));
+  }, [total, windowSec]);
+  return recent;
+}
+
 function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const status = useApp((s) => s.status);
   const game = useGame();
   const onlyInGames = useApp((s) => s.settings?.capture.bufferOnlyInGames ?? false);
   const bufferSeconds = useApp((s) => s.settings?.capture.bufferSeconds ?? 60);
   const idle = useIdlePhrase();
+  // Called before the early return (hooks run on every render).
+  const recentDrops = useRecentDrops(status?.droppedFrames ?? 0, bufferSeconds);
   if (!status) return null;
   const activity = game ? `Playing ${game}` : idle;
   const waitingForGame = onlyInGames;
@@ -153,8 +169,8 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const size = memory ? formatBytes(status.sizeBytes) : null;
   const text = [label, counter, size].filter(Boolean).join(" · ");
   const dropped =
-    status.droppedFrames > 0
-      ? `${status.droppedFrames} ${status.droppedFrames === 1 ? "frame" : "frames"} dropped: the encoder or GPU couldn't keep up for a moment`
+    recentDrops > DROP_ALERT
+      ? `${recentDrops} frames dropped in the last ${bufferSeconds} s: the encoder or GPU couldn't keep up. Try a lower quality or frame rate in Video settings.`
       : null;
   const video = [
     status.width > 0 ? `${status.width}×${status.height} @ ${Math.round(status.fps)} fps` : null,
@@ -166,7 +182,8 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const dot = (
     <span
       className={cn(
-        "mt-1.5 size-2 shrink-0 rounded-full",
+        "size-2 shrink-0 rounded-full",
+        !collapsed && "mt-1.5",
         live || status.recording
           ? "bg-rec shadow-[0_0_0_3px] shadow-rec/20"
           : status.state === "stopped"
@@ -178,8 +195,9 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-md border bg-background/50 px-2.5 py-2 text-xs leading-5",
-        collapsed && "justify-center px-0",
+        "flex gap-2 rounded-md border bg-background/50 text-xs leading-5",
+        // Collapsed: just the dot, centred in a square.
+        collapsed ? "h-9 items-center justify-center" : "items-start px-2.5 py-2",
       )}
       title={collapsed ? `${text}\n${activity}` : undefined}
     >
@@ -197,21 +215,24 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
             {size && (
               <>
                 <span className="px-1">·</span>
-                <span
-                  className="inline-block min-w-[7.5ch] tabular-nums"
-                  title={`Buffer memory in ${status.storage}`}
-                >
+                <span className="tabular-nums" title={`Buffer memory in ${status.storage}`}>
                   {size}
                 </span>
               </>
             )}
             {dropped && (
-              <span
+              <svg
                 role="img"
                 aria-label={dropped}
-                title={dropped}
-                className="ml-1 size-2 shrink-0 cursor-help rounded-full bg-orange-500"
-              />
+                viewBox="0 0 16 16"
+                className="ml-1 size-3.5 shrink-0 cursor-help text-orange-500"
+              >
+                <title>{dropped}</title>
+                {/* A filled "info" badge: orange disc, white i. */}
+                <circle cx="8" cy="8" r="8" fill="currentColor" />
+                <circle cx="8" cy="4.6" r="1.25" fill="#fff" />
+                <rect x="6.85" y="6.9" width="2.3" height="5.6" rx="1.15" fill="#fff" />
+              </svg>
             )}
           </div>
           {details.map((d) => (
