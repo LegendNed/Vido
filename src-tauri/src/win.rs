@@ -240,6 +240,27 @@ pub fn disk_space(path: &Path) -> Option<(u64, u64)> {
     Some((free, total))
 }
 
+/// Windows build number (e.g. 22631). `RtlGetVersion` is not subject to the
+/// manifest-based version lie of `GetVersionEx`.
+pub fn windows_build() -> u32 {
+    use windows::Wdk::System::SystemServices::RtlGetVersion;
+    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
+    static BUILD: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *BUILD.get_or_init(|| {
+        let mut info = OSVERSIONINFOW {
+            dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `info` is a valid, correctly sized out-parameter.
+        let status = unsafe { RtlGetVersion(&mut info) };
+        if status.is_ok() {
+            info.dwBuildNumber
+        } else {
+            0
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

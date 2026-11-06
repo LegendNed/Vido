@@ -55,7 +55,7 @@ pub fn is_supported() -> bool {
 /// build 20348+: Windows 11). Windows 10 always draws it around what's captured.
 /// `VIDO_WIN10_CAPTURE=1` takes the Windows 10 path anyway (for testing).
 pub fn border_removable() -> bool {
-    crate::theme::windows_build() >= 20_348 && std::env::var_os("VIDO_WIN10_CAPTURE").is_none()
+    crate::win::windows_build() >= 20_348 && std::env::var_os("VIDO_WIN10_CAPTURE").is_none()
 }
 
 fn interop() -> AppResult<IGraphicsCaptureItemInterop> {

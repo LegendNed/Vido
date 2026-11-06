@@ -46,31 +46,10 @@ static DARK: AtomicBool = AtomicBool::new(true);
 /// The settings object whose `ColorValuesChanged` subscription lives for the whole process.
 static WATCHER: OnceLock<(UISettings, i64)> = OnceLock::new();
 
-/// Windows build number (e.g. 22631). `RtlGetVersion` is not subject to the
-/// manifest-based version lie of `GetVersionEx`.
-pub fn windows_build() -> u32 {
-    use windows::Wdk::System::SystemServices::RtlGetVersion;
-    use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
-    static BUILD: OnceLock<u32> = OnceLock::new();
-    *BUILD.get_or_init(|| {
-        let mut info = OSVERSIONINFOW {
-            dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
-            ..Default::default()
-        };
-        // SAFETY: `info` is a valid, correctly sized out-parameter.
-        let status = unsafe { RtlGetVersion(&mut info) };
-        if status.is_ok() {
-            info.dwBuildNumber
-        } else {
-            0
-        }
-    })
-}
-
 /// Mica needs Windows 11 (build 22000+). `VIDO_NO_MICA=1` forces the solid
 /// fallback, e.g. to check how the app looks on Windows 10.
 pub fn mica_supported() -> bool {
-    windows_build() >= 22_000 && std::env::var_os("VIDO_NO_MICA").is_none()
+    crate::win::windows_build() >= 22_000 && std::env::var_os("VIDO_NO_MICA").is_none()
 }
 
 /// Whether Windows apps are in dark mode (as of the last read).
