@@ -203,7 +203,7 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
     >
       {dot}
       {!collapsed && (
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center font-medium whitespace-nowrap">
             <span className="truncate">{label}</span>
             {counter && (
@@ -215,7 +215,7 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
             {size && (
               <>
                 <span className="px-1">·</span>
-                <span className="tabular-nums" title={`Buffer memory in ${status.storage}`}>
+                <span className="pr-1 tabular-nums" title={`Buffer memory in ${status.storage}`}>
                   {size}
                 </span>
               </>
@@ -225,13 +225,13 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
                 role="img"
                 aria-label={dropped}
                 viewBox="0 0 16 16"
-                className="ml-1 size-3.5 shrink-0 cursor-help text-orange-500"
+                className="ml-auto size-3.5 shrink-0 cursor-help text-orange-500"
               >
                 <title>{dropped}</title>
-                {/* A filled "info" badge: orange disc, white i. */}
-                <circle cx="8" cy="8" r="8" fill="currentColor" />
-                <circle cx="8" cy="4.6" r="1.25" fill="#fff" />
-                <rect x="6.85" y="6.9" width="2.3" height="5.6" rx="1.15" fill="#fff" />
+                {/* An outlined "info" badge, at the right end of the line. */}
+                <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <circle cx="8" cy="4.9" r="1" fill="currentColor" />
+                <rect x="7.15" y="6.9" width="1.7" height="5" rx="0.85" fill="currentColor" />
               </svg>
             )}
           </div>
