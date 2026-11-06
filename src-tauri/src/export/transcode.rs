@@ -409,12 +409,7 @@ fn run_inner(
             extra_options: Vec::new(),
             global_header: true,
         };
-        let enc = VideoEncoder::open(
-            &cfg,
-            #[cfg(windows)]
-            None,
-            caps,
-        )?;
+        let enc = VideoEncoder::open(&cfg, None, caps)?;
         let dec = av::open_decoder(&dmx, v.index, 0)?;
         let (dw, dh, dfmt, sar) = unsafe {
             let c = dec.as_ptr();

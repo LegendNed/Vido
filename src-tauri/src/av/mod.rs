@@ -7,7 +7,6 @@
 #![allow(unsafe_code)]
 
 pub mod filter;
-#[cfg(windows)]
 pub mod hw;
 
 use std::ffi::{c_char, c_int, CStr, CString};

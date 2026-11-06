@@ -1,17 +1,11 @@
 //! Screen capture: display/window/region sources, GPU conversion and the
 //! video pipeline thread that feeds the encoder and the replay buffer.
 
-#[cfg(windows)]
 pub mod convert;
-#[cfg(windows)]
 pub mod d3d;
-#[cfg(windows)]
 pub mod dda;
-#[cfg(windows)]
 pub mod enumerate;
-#[cfg(windows)]
 pub mod pipeline;
-#[cfg(windows)]
 pub mod wgc;
 
 use serde::Serialize;
@@ -66,7 +60,6 @@ pub enum Poll {
 }
 
 /// A capture source that keeps the newest frame in a BGRA texture.
-#[cfg(windows)]
 pub trait FrameSource {
     fn poll(&mut self, gpu: &d3d::Gpu) -> crate::error::AppResult<Poll>;
     fn texture(&self) -> Option<&windows::Win32::Graphics::Direct3D11::ID3D11Texture2D>;

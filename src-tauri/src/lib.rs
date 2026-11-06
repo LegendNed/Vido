@@ -16,7 +16,6 @@ pub mod events;
 pub mod export;
 pub mod games;
 pub mod hotkeys;
-#[cfg(windows)]
 pub mod hud;
 pub mod library;
 pub mod logging;
@@ -24,13 +23,11 @@ pub mod paths;
 pub mod settings;
 pub mod sound;
 pub mod state;
-#[cfg(windows)]
 pub mod theme;
 pub mod tray;
 pub mod ui;
 pub mod update;
 pub mod util;
-#[cfg(windows)]
 pub mod win;
 
 use std::sync::Arc;
@@ -52,7 +49,6 @@ use crate::settings::store::SettingsStore;
 use crate::settings::LogLevel;
 use crate::state::AppState;
 
-#[cfg(windows)]
 fn fatal(msg: &str) {
     use windows::core::HSTRING;
     use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
@@ -65,11 +61,6 @@ fn fatal(msg: &str) {
             MB_OK | MB_ICONERROR,
         );
     }
-}
-
-#[cfg(not(windows))]
-fn fatal(msg: &str) {
-    eprintln!("{msg}");
 }
 
 fn export_events(app: tauri::AppHandle) -> crate::export::manager::EventSink {
@@ -96,7 +87,6 @@ fn export_events(app: tauri::AppHandle) -> crate::export::manager::EventSink {
 /// Refreshes the clip lists when files in the clips folder are added, removed or
 /// renamed (Explorer, another app). Rechecks the folder setting every few seconds
 /// so a new folder is picked up.
-#[cfg(windows)]
 fn watch_output_dir(app: &tauri::AppHandle) {
     use std::time::Duration;
     use windows::core::HSTRING;
@@ -388,7 +378,6 @@ fn setup(
     }
 
     // Files added, deleted or renamed in the clips folder outside Vido.
-    #[cfg(windows)]
     {
         let h2 = handle.clone();
         std::thread::Builder::new()

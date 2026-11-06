@@ -107,7 +107,6 @@ impl From<serde_json::Error> for AppError {
     }
 }
 
-#[cfg(windows)]
 impl From<windows::core::Error> for AppError {
     fn from(e: windows::core::Error) -> Self {
         Self::new(

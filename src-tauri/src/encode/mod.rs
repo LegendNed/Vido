@@ -243,20 +243,14 @@ pub fn probe() -> EncoderCapabilities {
         best_hevc: best(VideoCodec::Hevc),
         best_av1: best(VideoCodec::Av1),
         encoders,
-        #[cfg(windows)]
         gpus: crate::capture::d3d::adapter_names(),
-        #[cfg(not(windows))]
-        gpus: Vec::new(),
         ffmpeg_version: av::version(),
     }
 }
 
 /// What the probe results depend on; a saved probe with another key is stale.
 fn probe_key() -> String {
-    #[cfg(windows)]
     let gpus = crate::capture::d3d::adapter_fingerprint();
-    #[cfg(not(windows))]
-    let gpus = String::new();
     format!("{}|{}|{gpus}", env!("CARGO_PKG_VERSION"), av::version())
 }
 

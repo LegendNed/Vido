@@ -489,7 +489,6 @@ pub fn game_running() -> bool {
     pid.is_some_and(process_alive)
 }
 
-#[cfg(windows)]
 fn process_alive(pid: u32) -> bool {
     use windows::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
     use windows::Win32::System::Threading::{
@@ -507,13 +506,7 @@ fn process_alive(pid: u32) -> bool {
     }
 }
 
-#[cfg(not(windows))]
-fn process_alive(_pid: u32) -> bool {
-    false
-}
-
 /// The foreground window's executable, title and process id (not Vido's own windows).
-#[cfg(windows)]
 fn foreground() -> Option<(PathBuf, String, u32)> {
     use windows::core::PWSTR;
     use windows::Win32::Foundation::CloseHandle;
@@ -555,13 +548,7 @@ fn foreground() -> Option<(PathBuf, String, u32)> {
     }
 }
 
-#[cfg(not(windows))]
-fn foreground() -> Option<(PathBuf, String, u32)> {
-    None
-}
-
 /// The exe's "Product name" (its version resource), unless it names an engine.
-#[cfg(windows)]
 fn product_name(exe: &Path) -> Option<String> {
     use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::Storage::FileSystem::{
@@ -603,19 +590,12 @@ fn product_name(exe: &Path) -> Option<String> {
     }
 }
 
-#[cfg(not(windows))]
-fn product_name(_exe: &Path) -> Option<String> {
-    None
-}
-
 /// Minimal registry reading (string values and subkey names).
 mod reg {
-    #[cfg(windows)]
     pub use windows::Win32::System::Registry::{
         HKEY, HKEY_CURRENT_USER as HKCU, HKEY_LOCAL_MACHINE as HKLM,
     };
 
-    #[cfg(windows)]
     pub fn string(root: HKEY, key: &str, value: &str) -> Option<String> {
         use windows::core::HSTRING;
         use windows::Win32::System::Registry::{RegGetValueW, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ};
@@ -643,7 +623,6 @@ mod reg {
         (!s.is_empty()).then_some(s)
     }
 
-    #[cfg(windows)]
     pub fn subkeys(root: HKEY, key: &str) -> Vec<String> {
         use windows::core::{HSTRING, PWSTR};
         use windows::Win32::System::Registry::{
@@ -677,21 +656,6 @@ mod reg {
             let _ = RegCloseKey(h);
             out
         }
-    }
-
-    #[cfg(not(windows))]
-    pub type HKEY = ();
-    #[cfg(not(windows))]
-    pub const HKCU: HKEY = ();
-    #[cfg(not(windows))]
-    pub const HKLM: HKEY = ();
-    #[cfg(not(windows))]
-    pub fn string(_: HKEY, _: &str, _: &str) -> Option<String> {
-        None
-    }
-    #[cfg(not(windows))]
-    pub fn subkeys(_: HKEY, _: &str) -> Vec<String> {
-        Vec::new()
     }
 }
 

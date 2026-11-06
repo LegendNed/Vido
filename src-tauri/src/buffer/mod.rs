@@ -604,7 +604,6 @@ pub fn select_start_keyframe(
 
 fn read_at(f: &File, offset: u64, len: u32) -> AppResult<Bytes> {
     let mut buf = vec![0u8; len as usize];
-    #[cfg(windows)]
     {
         use std::os::windows::fs::FileExt;
         let mut done = 0usize;

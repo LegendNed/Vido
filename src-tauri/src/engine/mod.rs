@@ -35,16 +35,6 @@ use crate::error::{AppError, AppResult, ErrorCode};
 pub const MIN_FREE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 const LOW_DISK: &str = "Less than 10 GB free";
 
-fn disk_space(dir: &Path) -> Option<(u64, u64)> {
-    #[cfg(windows)]
-    return crate::win::disk_space(dir);
-    #[cfg(not(windows))]
-    {
-        let _ = dir;
-        None
-    }
-}
-
 /// "Less than 10 GB free on C: (3.2 GB left)".
 fn low_disk_message(dir: &Path, free: u64) -> String {
     let drive = dir
@@ -398,7 +388,7 @@ impl Engine {
             self.buffer_root(&s),
         ];
         dirs.iter().find_map(|d| {
-            let (free, _) = disk_space(d)?;
+            let (free, _) = crate::win::disk_space(d)?;
             (free < MIN_FREE_BYTES).then(|| low_disk_message(d, free))
         })
     }
@@ -993,7 +983,6 @@ impl Engine {
     pub fn emit_status(&self) {
         let s = self.status();
         crate::tray::update(&self.inner.app, &s);
-        #[cfg(windows)]
         crate::hud::set_status(&s);
         events::emit(&self.inner.app, events::BUFFER_STATUS, s);
     }

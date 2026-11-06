@@ -441,7 +441,6 @@ pub fn wait_for_previous() {
     }) else {
         return;
     };
-    #[cfg(windows)]
     {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Threading::{
@@ -455,8 +454,6 @@ pub fn wait_for_previous() {
             }
         }
     }
-    #[cfg(not(windows))]
-    let _ = pid;
 }
 
 #[cfg(test)]

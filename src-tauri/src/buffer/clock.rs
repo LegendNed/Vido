@@ -14,7 +14,6 @@ pub const HNS_PER_SEC: i64 = 10_000_000;
 pub const HNS_PER_US: i64 = 10;
 
 /// Current QPC time in 100 ns units.
-#[cfg(windows)]
 pub fn now_hns() -> Hns {
     use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
     static FREQ: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
@@ -28,14 +27,6 @@ pub fn now_hns() -> Hns {
     // SAFETY: valid out pointer.
     unsafe { QueryPerformanceCounter(&mut c).ok() };
     (i128::from(c) * i128::from(HNS_PER_SEC) / i128::from(freq)) as i64
-}
-
-#[cfg(not(windows))]
-pub fn now_hns() -> Hns {
-    use std::time::Instant;
-    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
-    let s = *START.get_or_init(Instant::now);
-    (s.elapsed().as_nanos() / 100) as i64
 }
 
 #[derive(Debug, Default)]

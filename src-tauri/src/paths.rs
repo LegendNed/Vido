@@ -73,7 +73,6 @@ fn env_dir(var: &str) -> AppResult<PathBuf> {
         .ok_or_else(|| AppError::internal(format!("environment variable {var} is not set")))
 }
 
-#[cfg(windows)]
 fn videos_dir() -> PathBuf {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{FOLDERID_Videos, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
@@ -89,13 +88,6 @@ fn videos_dir() -> PathBuf {
         }
     }
     std::env::var_os("USERPROFILE")
-        .map(|h| Path::new(&h).join("Videos"))
-        .unwrap_or_else(|| PathBuf::from("."))
-}
-
-#[cfg(not(windows))]
-fn videos_dir() -> PathBuf {
-    std::env::var_os("HOME")
         .map(|h| Path::new(&h).join("Videos"))
         .unwrap_or_else(|| PathBuf::from("."))
 }

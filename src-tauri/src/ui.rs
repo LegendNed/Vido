@@ -256,7 +256,6 @@ pub fn open_editor(app: &AppHandle, path: &Path) {
     }
 }
 
-#[cfg(windows)]
 fn exclude_from_capture(w: &WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -273,10 +272,7 @@ fn exclude_from_capture(w: &WebviewWindow) {
 /// Shows/hides/repositions the HUD according to settings (drawn natively, see `hud`).
 pub fn sync_hud(_app: &AppHandle, s: &Settings) {
     let h = &s.general.hud;
-    #[cfg(windows)]
     crate::hud::configure(h.overlay, h.clip_popup, h.position, h.size);
-    #[cfg(not(windows))]
-    let _ = h;
 }
 
 /// Full-screen transparent overlay on one display for dragging a capture region.
@@ -298,7 +294,6 @@ pub fn open_region_picker(app: &AppHandle, display: &DisplayInfo) {
         Ok(w) => {
             let _ = w.set_position(PhysicalPosition::new(display.x, display.y));
             let _ = w.set_size(PhysicalSize::new(display.width, display.height));
-            #[cfg(windows)]
             exclude_from_capture(&w);
             focus(&w);
         }

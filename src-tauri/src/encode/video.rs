@@ -64,9 +64,7 @@ pub struct VideoEncoder {
     ctx: CodecCtx,
     pub def: &'static EncoderDef,
     pub input: InputKind,
-    #[cfg(windows)]
     frames: Option<av::hw::HwFrames>,
-    #[cfg(windows)]
     _device: Option<av::hw::HwDevice>,
     pkt: Packet,
     pub width: u32,
@@ -131,12 +129,11 @@ impl VideoEncoder {
     /// Opens the first working encoder from the candidate list.
     pub fn open(
         cfg: &VideoEncoderConfig,
-        #[cfg(windows)] d3d: Option<&windows::Win32::Graphics::Direct3D11::ID3D11Device>,
+        d3d: Option<&windows::Win32::Graphics::Direct3D11::ID3D11Device>,
         caps: Option<&EncoderCapabilities>,
     ) -> AppResult<Self> {
         let mut failures = Vec::new();
         for def in candidates(cfg.codec, cfg.preference, caps) {
-            #[cfg(windows)]
             if def.d3d11_input {
                 if let Some(dev) = d3d {
                     match Self::open_one(def, cfg, Some(dev)) {
@@ -148,12 +145,7 @@ impl VideoEncoder {
                     }
                 }
             }
-            match Self::open_one(
-                def,
-                cfg,
-                #[cfg(windows)]
-                None,
-            ) {
+            match Self::open_one(def, cfg, None) {
                 Ok(e) => return Ok(e),
                 Err(e) => {
                     tracing::warn!("{} failed: {}", def.name, e.message);
@@ -193,19 +185,13 @@ impl VideoEncoder {
             extra_options: Vec::new(),
             global_header: true,
         };
-        Self::open_one(
-            def,
-            &cfg,
-            #[cfg(windows)]
-            None,
-        )
-        .map(|_| ())
+        Self::open_one(def, &cfg, None).map(|_| ())
     }
 
     fn open_one(
         def: &'static EncoderDef,
         cfg: &VideoEncoderConfig,
-        #[cfg(windows)] d3d: Option<&windows::Win32::Graphics::Direct3D11::ID3D11Device>,
+        d3d: Option<&windows::Win32::Graphics::Direct3D11::ID3D11Device>,
     ) -> AppResult<Self> {
         let codec = av::find_encoder(def.name).ok_or_else(|| {
             AppError::new(
@@ -214,11 +200,9 @@ impl VideoEncoder {
             )
         })?;
         let mut ctx = CodecCtx::new(Some(codec))?;
-        #[cfg(windows)]
         let mut hw: Option<(av::hw::HwDevice, av::hw::HwFrames)> = None;
 
         let input = {
-            #[cfg(windows)]
             {
                 if let Some(dev) = d3d {
                     let device = av::hw::HwDevice::from_d3d11(dev)?;
@@ -238,10 +222,6 @@ impl VideoEncoder {
                 } else {
                     Self::sw_input(codec)?
                 }
-            }
-            #[cfg(not(windows))]
-            {
-                Self::sw_input(codec)?
             }
         };
 
@@ -264,7 +244,6 @@ impl VideoEncoder {
             if cfg.global_header {
                 (*c).flags |= sys::AV_CODEC_FLAG_GLOBAL_HEADER as i32;
             }
-            #[cfg(windows)]
             if let Some((_, frames)) = &hw {
                 (*c).sw_pix_fmt = sys::AVPixelFormat::AV_PIX_FMT_NV12;
                 (*c).hw_frames_ctx = sys::av_buffer_ref(frames.as_ptr());
@@ -291,7 +270,6 @@ impl VideoEncoder {
             input,
             cfg.rate
         );
-        #[cfg(windows)]
         let (device, frames) = match hw {
             Some((d, f)) => (Some(d), Some(f)),
             None => (None, None),
@@ -302,9 +280,7 @@ impl VideoEncoder {
             ctx,
             def,
             input,
-            #[cfg(windows)]
             frames,
-            #[cfg(windows)]
             _device: device,
             pkt: Packet::new(),
             width: cfg.width,
@@ -459,7 +435,6 @@ impl VideoEncoder {
         self.ctx.params()
     }
 
-    #[cfg(windows)]
     pub fn hw_frames(&self) -> Option<&av::hw::HwFrames> {
         self.frames.as_ref()
     }
@@ -548,13 +523,7 @@ mod tests {
             extra_options: Vec::new(),
             global_header: true,
         };
-        let mut enc = VideoEncoder::open(
-            &cfg,
-            #[cfg(windows)]
-            None,
-            None,
-        )
-        .unwrap();
+        let mut enc = VideoEncoder::open(&cfg, None, None).unwrap();
         assert_eq!(enc.name(), "libx264");
         let mut frame = Frame::new();
         frame

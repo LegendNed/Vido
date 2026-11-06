@@ -97,17 +97,8 @@ pub fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
 
 /// Moves a file to the Recycle Bin (a recoverable delete).
 pub fn move_to_recycle_bin(path: &Path) -> std::io::Result<()> {
-    #[cfg(windows)]
     {
         crate::win::recycle_file(path)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = path;
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Unsupported,
-            "the Recycle Bin is only available on Windows",
-        ))
     }
 }
 
@@ -121,14 +112,11 @@ pub fn is_link(path: &Path) -> bool {
     let Ok(m) = std::fs::symlink_metadata(path) else {
         return false;
     };
-    #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
         m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
     }
-    #[cfg(not(windows))]
-    m.file_type().is_symlink()
 }
 
 pub fn is_media_file(p: &Path) -> bool {
@@ -152,7 +140,6 @@ mod tests {
     use super::*;
     use chrono::TimeZone;
 
-    #[cfg(windows)]
     #[test]
     fn junctions_count_as_links() {
         let dir = tempfile::tempdir().unwrap();

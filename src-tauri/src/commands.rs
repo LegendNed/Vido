@@ -279,7 +279,6 @@ pub async fn recommend_quality(app: AppHandle) -> AppResult<crate::settings::Qua
             .encoders
             .iter()
             .any(|e| e.available && e.hardware && e.codec == crate::settings::VideoCodec::H264);
-        #[cfg(windows)]
         let (vram, height) = (
             crate::capture::d3d::max_vram_gb(),
             enumerate::list_displays()
@@ -287,8 +286,6 @@ pub async fn recommend_quality(app: AppHandle) -> AppResult<crate::settings::Qua
                 .find(|d| d.primary)
                 .map_or(1080, |d| d.height),
         );
-        #[cfg(not(windows))]
-        let (vram, height) = (0.0, 1080);
         let tier = crate::settings::recommend_tier(hardware, vram, height);
         tracing::info!(
             "recommended quality: {tier:?} (hw encoder {hardware}, {vram:.0} GB, {height}p)"
@@ -760,10 +757,7 @@ pub struct DiskSpace {
 pub async fn get_disk_space(app: AppHandle) -> AppResult<DiskSpace> {
     blocking(move || {
         let dir = app.state::<AppState>().output_dir();
-        #[cfg(windows)]
         let space = crate::win::disk_space(&dir);
-        #[cfg(not(windows))]
-        let space: Option<(u64, u64)> = None;
         let (free_bytes, total_bytes) =
             space.ok_or_else(|| AppError::internal("could not read the free disk space"))?;
         Ok(DiskSpace {
@@ -890,7 +884,6 @@ pub fn set_hotkeys_suspended(hk: State<'_, HotkeyManager>, suspended: bool) {
 /// even with the overlay and the popup turned off.
 #[tauri::command]
 pub fn preview_hud() {
-    #[cfg(windows)]
     crate::hud::preview();
 }
 

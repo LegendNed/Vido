@@ -175,7 +175,6 @@ fn scale_samples(data: &mut [u8], tag: u16, bits: u16, gain: f32) -> Option<()> 
     Some(())
 }
 
-#[cfg(windows)]
 mod output {
     use parking_lot::Mutex;
     use windows::core::PCWSTR;
@@ -200,11 +199,6 @@ mod output {
             );
         }
     }
-}
-
-#[cfg(not(windows))]
-mod output {
-    pub fn play(_wav: Vec<u8>) {}
 }
 
 #[cfg(test)]

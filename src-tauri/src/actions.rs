@@ -222,7 +222,6 @@ fn ready_toast(title: &str, duration_sec: f64, copied: bool) -> String {
 }
 
 /// Puts the saved file on the clipboard (pasteable into Discord, Explorer, ...).
-#[cfg(windows)]
 fn copy_file_to_clipboard(path: &Path) -> bool {
     match crate::win::copy_file_to_clipboard(path) {
         Ok(_) => true,
@@ -231,11 +230,6 @@ fn copy_file_to_clipboard(path: &Path) -> bool {
             false
         }
     }
-}
-
-#[cfg(not(windows))]
-fn copy_file_to_clipboard(_path: &Path) -> bool {
-    false
 }
 
 /// Runs the user's post-save command with `{path}` replaced by the quoted path.
@@ -248,7 +242,6 @@ fn run_user_command(template: &str, path: &str) {
     };
     tracing::info!("running post-save command: {cmdline}");
     let mut cmd = std::process::Command::new("cmd");
-    #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;

@@ -118,10 +118,7 @@ pub fn emit<T: Serialize + Clone>(app: &AppHandle, name: &str, payload: T) {
 
 /// Pops up a short message in the overlay's position (if the clip popup is on).
 pub fn toast(_app: &AppHandle, kind: ToastKind, text: impl Into<String>) {
-    #[cfg(windows)]
     crate::hud::toast(kind, &text.into());
-    #[cfg(not(windows))]
-    let _ = (kind, text.into());
 }
 
 pub fn issue(app: &AppHandle, issue: CaptureIssue) {

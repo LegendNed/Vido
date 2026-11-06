@@ -580,7 +580,6 @@ mod tests {
         assert!(!f.edited.exists());
     }
 
-    #[cfg(windows)]
     #[test]
     fn failed_rename_keeps_the_edit_and_says_where() {
         use std::os::windows::fs::OpenOptionsExt;

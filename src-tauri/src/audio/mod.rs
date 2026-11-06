@@ -1,10 +1,8 @@
 //! Audio capture (WASAPI), mixing, metering and encoding.
 
 pub mod denoise;
-#[cfg(windows)]
 pub mod engine;
 pub mod mixer;
-#[cfg(windows)]
 pub mod wasapi;
 
 use serde::Serialize;
