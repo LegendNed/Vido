@@ -144,7 +144,6 @@ pub struct ExportEstimate {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ExportStage {
-    Queued,
     Encoding,
     /// Target size missed; encoding again at a lower bitrate.
     Retrying,

@@ -397,25 +397,6 @@ impl Dict {
     pub fn as_mut_ptr(&mut self) -> *mut *mut sys::AVDictionary {
         &mut self.0
     }
-
-    /// Keys FFmpeg did not consume (e.g. unknown options), for logging.
-    pub fn leftover_keys(&self) -> Vec<String> {
-        let mut out = Vec::new();
-        let mut e: *const sys::AVDictionaryEntry = ptr::null();
-        loop {
-            // SAFETY: iterating a valid (possibly null) dictionary.
-            e = unsafe { sys::av_dict_iterate(self.0, e) };
-            if e.is_null() {
-                break;
-            }
-            out.push(
-                unsafe { CStr::from_ptr((*e).key) }
-                    .to_string_lossy()
-                    .into_owned(),
-            );
-        }
-        out
-    }
 }
 
 impl Drop for Dict {
@@ -656,7 +637,6 @@ pub struct OutputStream {
 pub struct Muxer {
     ctx: *mut sys::AVFormatContext,
     streams: Vec<OutputStream>,
-    header_written: bool,
     finished: bool,
     /// MP4/MOV: per-stream `title` produces a udta box FFmpeg itself can't parse
     /// back, so only `handler_name` is written there.
@@ -689,14 +669,9 @@ impl Muxer {
         Ok(Self {
             ctx,
             streams: Vec::new(),
-            header_written: false,
             finished: false,
             is_mov: matches!(format, "mp4" | "mov"),
         })
-    }
-
-    pub fn needs_global_header(&self) -> bool {
-        unsafe { (*(*self.ctx).oformat).flags & sys::AVFMT_GLOBALHEADER != 0 }
     }
 
     pub fn add_stream(&mut self, spec: StreamSpec<'_>) -> AppResult<usize> {
@@ -761,7 +736,6 @@ impl Muxer {
                 "writing header",
             )?;
         }
-        self.header_written = true;
         Ok(())
     }
 
@@ -809,7 +783,6 @@ impl Drop for Muxer {
                 sys::avformat_free_context(self.ctx);
             }
         }
-        let _ = self.header_written;
     }
 }
 

@@ -1,7 +1,6 @@
 // Shared IPC types. Everything here mirrors a Rust type; the definitions in
 // ./bindings are generated from Rust with ts-rs (`pnpm bindings`) - do not edit them.
 
-export type { AccentColors } from "./bindings/AccentColors";
 export type { AdvancedSettings } from "./bindings/AdvancedSettings";
 export type { AppError } from "./bindings/AppError";
 export type { AppInfo } from "./bindings/AppInfo";
@@ -44,7 +43,6 @@ export type { GeneralSettings } from "./bindings/GeneralSettings";
 export type { HotkeyAction } from "./bindings/HotkeyAction";
 export type { HotkeySettings } from "./bindings/HotkeySettings";
 export type { HotkeyStatus } from "./bindings/HotkeyStatus";
-export type { HotkeyTriggered } from "./bindings/HotkeyTriggered";
 export type { HudPosition } from "./bindings/HudPosition";
 export type { HudSize } from "./bindings/HudSize";
 export type { HudSettings } from "./bindings/HudSettings";

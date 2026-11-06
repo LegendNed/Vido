@@ -86,12 +86,8 @@ impl ExportManager {
         Self { tx, cancels }
     }
 
-    pub fn submit_with(&self, plan: Plan, finish: Finish) -> String {
-        self.submit_then(plan, finish, None)
-    }
-
-    /// Like [`Self::submit_with`]; `on_done` runs once the job has ended.
-    pub fn submit_then(&self, plan: Plan, finish: Finish, on_done: Option<OnDone>) -> String {
+    /// Queues `plan`; returns the job id. `on_done` runs once the job has ended.
+    pub fn submit(&self, plan: Plan, finish: Finish, on_done: Option<OnDone>) -> String {
         let id = uuid::Uuid::new_v4().simple().to_string();
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancels.lock().insert(id.clone(), cancel.clone());

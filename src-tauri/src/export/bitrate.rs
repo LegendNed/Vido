@@ -8,29 +8,6 @@ pub const CONTAINER_OVERHEAD: f64 = 0.02;
 pub const TARGET_SAFETY: f64 = 0.96;
 pub const MIN_VIDEO_KBPS: u32 = 100;
 
-/// Parses user input like `"20 MB"`, `"8mb"`, `"1.5 GB"`, `"500 KB"` or `"25"` (MB).
-/// Uses decimal megabytes (1 MB = 1,000,000 bytes), as upload limits do.
-pub fn parse_size_mb(input: &str) -> Option<f64> {
-    let s = input.trim().to_ascii_lowercase().replace(',', ".");
-    let (num, unit) = match s.find(|c: char| c.is_ascii_alphabetic()) {
-        Some(i) => (s[..i].trim().to_string(), s[i..].trim().to_string()),
-        None => (s.clone(), String::new()),
-    };
-    let v: f64 = num.parse().ok()?;
-    if !v.is_finite() || v <= 0.0 {
-        return None;
-    }
-    let mb = match unit.as_str() {
-        "" | "m" | "mb" | "mbyte" | "mbytes" | "megabytes" => v,
-        "k" | "kb" | "kilobytes" => v / 1000.0,
-        "g" | "gb" | "gigabytes" => v * 1000.0,
-        "mib" => v * 1.048_576,
-        "gib" => v * 1_073.741_824,
-        _ => return None,
-    };
-    Some(mb)
-}
-
 /// Video bitrate (kbps) so the whole file lands at `target_mb`.
 /// `audio_kbps` is the total bitrate of all output audio tracks.
 pub fn bitrate_for_target_size(target_mb: f64, duration_s: f64, audio_kbps: u32) -> u32 {
@@ -91,19 +68,6 @@ pub fn corrected_bitrate(previous_kbps: u32, target_bytes: u64, actual_bytes: u6
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parses_sizes() {
-        assert_eq!(parse_size_mb("20 MB"), Some(20.0));
-        assert_eq!(parse_size_mb("50mb"), Some(50.0));
-        assert_eq!(parse_size_mb("25"), Some(25.0));
-        assert_eq!(parse_size_mb("1.5 GB"), Some(1500.0));
-        assert_eq!(parse_size_mb("500 KB"), Some(0.5));
-        assert_eq!(parse_size_mb("7,5 mb"), Some(7.5));
-        assert_eq!(parse_size_mb("10 parsecs"), None);
-        assert_eq!(parse_size_mb("-3"), None);
-        assert_eq!(parse_size_mb(""), None);
-    }
 
     #[test]
     fn target_size_bitrate() {

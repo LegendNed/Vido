@@ -66,22 +66,6 @@ impl HwDevice {
     pub fn as_ptr(&self) -> *mut sys::AVBufferRef {
         self.0
     }
-
-    /// Runs `f` while holding FFmpeg's device lock (serializes immediate-context use).
-    pub fn with_lock<T>(&self, f: impl FnOnce() -> T) -> T {
-        unsafe {
-            let dev_ctx = (*self.0).data as *mut sys::AVHWDeviceContext;
-            let hw = (*dev_ctx).hwctx as *mut AVD3D11VADeviceContext;
-            if let Some(lock) = (*hw).lock {
-                lock((*hw).lock_ctx);
-            }
-            let out = f();
-            if let Some(unlock) = (*hw).unlock {
-                unlock((*hw).lock_ctx);
-            }
-            out
-        }
-    }
 }
 
 impl Drop for HwDevice {

@@ -4,7 +4,6 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { useEffect, useRef } from "react";
 
 import type {
-  AccentColors,
   AudioDeviceInfo,
   BufferStatus,
   CaptureIssue,
@@ -13,7 +12,6 @@ import type {
   ExportFailed,
   ExportProgress,
   ExportResult,
-  HotkeyTriggered,
   Navigate,
   Settings,
   TrackLevel,
@@ -29,7 +27,6 @@ export interface EventMap {
   "export-progress": ExportProgress;
   "export-completed": ExportResult;
   "export-failed": ExportFailed;
-  "hotkey-triggered": HotkeyTriggered;
   "clip-saved": ClipInfo;
   "clips-changed": null;
   "game-changed": string | null;
@@ -38,7 +35,6 @@ export interface EventMap {
   "settings-changed": Settings;
   "editor-open": EditorOpen;
   navigate: Navigate;
-  "accent-changed": AccentColors;
 }
 
 export type EventName = keyof EventMap;

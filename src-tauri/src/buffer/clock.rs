@@ -54,10 +54,6 @@ impl SessionClock {
         }
     }
 
-    pub fn start_hns(&self) -> Hns {
-        self.start
-    }
-
     pub fn pause_at(&self, at: Hns) {
         let mut p = self.pauses.lock();
         if p.paused_at.is_none() {
@@ -106,10 +102,6 @@ impl SessionClock {
         Some(qpc - self.start - paused_before)
     }
 
-    pub fn media_us(&self, qpc: Hns) -> Option<i64> {
-        self.media_hns(qpc).map(|h| h.div_euclid(HNS_PER_US))
-    }
-
     /// Media time now; while paused, the media time at which the pause began.
     pub fn media_now_hns(&self) -> Hns {
         let now = now_hns();
@@ -133,11 +125,6 @@ impl Default for SessionClock {
     fn default() -> Self {
         Self::new()
     }
-}
-
-/// Converts a sample count at `rate` Hz to hns.
-pub fn samples_to_hns(samples: i64, rate: u32) -> Hns {
-    (i128::from(samples) * i128::from(HNS_PER_SEC) / i128::from(rate)) as i64
 }
 
 /// Converts hns to a sample index at `rate` Hz (rounded to nearest).
@@ -166,7 +153,6 @@ mod tests {
         assert_eq!(c.media_hns(103 * S), Some(3 * S));
         // Slightly before start (audio captured before the session began).
         assert_eq!(c.media_hns(100 * S - 5), Some(-5));
-        assert_eq!(c.media_us(101 * S), Some(1_000_000));
     }
 
     #[test]
@@ -191,29 +177,9 @@ mod tests {
     }
 
     #[test]
-    fn video_and_audio_align_on_shared_clock() {
-        // A video tick and an audio packet captured at the same QPC instant
-        // must map to the same media time, even across a pause.
-        let c = SessionClock::starting_at(5 * S);
-        c.pause_at(7 * S);
-        c.resume_at(9 * S);
-        let qpc = 12 * S + 1234;
-        let video_us = c.media_us(qpc).unwrap();
-        let audio_samples = hns_to_samples(c.media_hns(qpc).unwrap(), 48_000);
-        let audio_us = samples_to_hns(audio_samples, 48_000) / HNS_PER_US;
-        assert!(
-            (video_us - audio_us).abs() <= 21,
-            "{video_us} vs {audio_us}"
-        );
-    }
-
-    #[test]
-    fn sample_conversion_round_trips() {
-        for rate in [44_100u32, 48_000] {
-            for s in [0i64, 1, 1023, 48_000, 1_234_567] {
-                assert_eq!(hns_to_samples(samples_to_hns(s, rate), rate), s);
-            }
-        }
+    fn media_time_converts_to_samples() {
+        assert_eq!(hns_to_samples(S, 48_000), 48_000);
+        assert_eq!(hns_to_samples(S / 2, 44_100), 22_050);
         assert_eq!(hns_to_samples(-S, 48_000), -48_000);
     }
 }

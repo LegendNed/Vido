@@ -99,12 +99,6 @@ impl SourceTimeline {
             self.start = from + n;
         }
     }
-
-    /// Drops everything (e.g. after a device reconnect).
-    pub fn reset(&mut self) {
-        self.buf.clear();
-        self.started = false;
-    }
 }
 
 /// Per-source processing parameters (can change live).

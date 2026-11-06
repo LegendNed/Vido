@@ -6,7 +6,6 @@ use tauri::{AppHandle, Emitter};
 use ts_rs::TS;
 
 use crate::error::AppError;
-use crate::hotkeys::HotkeyAction;
 
 pub const BUFFER_STATUS: &str = "buffer-status";
 pub const CAPTURE_ISSUE: &str = "capture-error";
@@ -15,7 +14,6 @@ pub const AUDIO_LEVELS: &str = "audio-levels";
 pub const EXPORT_PROGRESS: &str = "export-progress";
 pub const EXPORT_COMPLETED: &str = "export-completed";
 pub const EXPORT_FAILED: &str = "export-failed";
-pub const HOTKEY_TRIGGERED: &str = "hotkey-triggered";
 pub const CLIP_SAVED: &str = "clip-saved";
 pub const CLIPS_CHANGED: &str = "clips-changed";
 /// The game being played changed (`Option<String>`).
@@ -27,8 +25,6 @@ pub const UPDATE_PROGRESS: &str = "update-progress";
 pub const SETTINGS_CHANGED: &str = "settings-changed";
 pub const EDITOR_OPEN: &str = "editor-open";
 pub const NAVIGATE: &str = "navigate";
-/// Payload: [`crate::theme::AccentColors`].
-pub const ACCENT_CHANGED: &str = "accent-changed";
 
 #[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -76,13 +72,6 @@ impl CaptureIssue {
         self.hint = Some(h.into());
         self
     }
-}
-
-#[derive(Serialize, TS, Clone, Debug)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct HotkeyTriggered {
-    pub action: HotkeyAction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

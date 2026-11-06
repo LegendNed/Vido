@@ -794,7 +794,9 @@ impl Engine {
                 .with_hint("Start the buffer from the tray menu or the main window."));
             }
             let end = match (&st.session, st.phase) {
-                (Some(s), BufferState::Buffering) => s.clock.media_now_hns() / 10,
+                (Some(s), BufferState::Buffering) => {
+                    s.clock.media_now_hns() / crate::buffer::clock::HNS_PER_US
+                }
                 _ => self.inner.buffer.stats().newest_us,
             };
             (st.settings.clone(), end, st.last_source_name.clone())

@@ -4,7 +4,6 @@
 import { invoke } from "@tauri-apps/api/core";
 
 import type {
-  AccentColors,
   AppInfo,
   AudioDeviceInfo,
   BufferStatus,
@@ -33,10 +32,7 @@ export const commands = {
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   /** The version an update just replaced (once, on the first start after it), or `null`. */
   takeUpdateNotice: () => invoke<string | null>("take_update_notice"),
-  /** Windows accent palette; also pushed as `accent-changed`. */
-  getAccentColors: () => invoke<AccentColors>("get_accent_colors"),
   getSettings: () => invoke<Settings>("get_settings"),
-  getDefaultSettings: () => invoke<Settings>("get_default_settings"),
   updateSettings: (settings: Settings) => invoke<Settings>("update_settings", { settings }),
   resetSettings: () => invoke<Settings>("reset_settings"),
   completeFirstRun: (settings: Settings) =>
@@ -81,8 +77,6 @@ export const commands = {
   // Export
   estimateExport: (request: ExportRequest) =>
     invoke<ExportEstimate>("estimate_export", { request }),
-  /** Returns the job id; progress arrives via `export-progress` events. */
-  exportClip: (request: ExportRequest) => invoke<string>("export_clip", { request }),
   cancelExport: (jobId: string) => invoke<boolean>("cancel_export", { jobId }),
   /**
    * Editor Save (`new`: `<name>_edit.<ext>`) or Save & override (`override`: replaces
@@ -92,8 +86,6 @@ export const commands = {
     invoke<string>("save_edit", { request, mode }),
 
   // Windows & dialogs
-  openEditor: (path?: string) => invoke<undefined>("open_editor", { path }),
-  showMainWindow: (page?: string) => invoke<undefined>("show_main_window", { page }),
   pickFolder: (initial?: string) => invoke<string | null>("pick_folder", { initial }),
   getCurrentGame: () => invoke<string | null>("get_current_game"),
   /** Free/total space on the clips folder's drive. */

@@ -58,13 +58,7 @@ pub struct Epoch {
     pub source_name: String,
 }
 
-impl Epoch {
-    pub fn video_stream(&self) -> Option<usize> {
-        self.streams
-            .iter()
-            .position(|s| s.kind == StreamKind::Video)
-    }
-}
+impl Epoch {}
 
 /// A packet as produced by an encoder.
 #[derive(Clone)]

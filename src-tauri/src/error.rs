@@ -30,7 +30,6 @@ pub enum ErrorCode {
     /// The buffer does not contain enough material yet.
     BufferEmpty,
     Settings,
-    Hotkey,
     /// Checking for, downloading or installing an update failed.
     Update,
     Internal,
@@ -122,21 +121,12 @@ impl From<tauri::Error> for AppError {
     }
 }
 
-/// Converts any error into an `AppError` with the given code.
+/// Adds context to any error converted into an `AppError`.
 pub trait ResultExt<T> {
-    fn code(self, code: ErrorCode) -> AppResult<T>;
     fn ctx(self, ctx: &str) -> AppResult<T>;
 }
 
 impl<T, E: Into<AppError>> ResultExt<T> for Result<T, E> {
-    fn code(self, code: ErrorCode) -> AppResult<T> {
-        self.map_err(|e| {
-            let mut e: AppError = e.into();
-            e.code = code;
-            e
-        })
-    }
-
     fn ctx(self, ctx: &str) -> AppResult<T> {
         self.map_err(|e| e.into().context(ctx))
     }

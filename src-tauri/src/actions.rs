@@ -10,7 +10,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::engine::{Engine, SavedClip};
 use crate::error::{AppError, AppResult, ErrorCode};
-use crate::events::{self, CaptureIssue, HotkeyTriggered, ToastKind};
+use crate::events::{self, CaptureIssue, ToastKind};
 use crate::export::manager::{Finish, OnDone};
 use crate::export::probe::MediaInfo;
 use crate::export::{ExportAudioTrack, ExportRequest};
@@ -20,7 +20,6 @@ use crate::state::AppState;
 use crate::ui;
 
 pub fn on_hotkey(app: &AppHandle, action: HotkeyAction) {
-    events::emit(app, events::HOTKEY_TRIGGERED, HotkeyTriggered { action });
     match action {
         HotkeyAction::SaveClip => save(app),
         HotkeyAction::ToggleRecording => toggle_recording(app),
@@ -294,7 +293,7 @@ fn reencode_saved(app: &AppHandle, state: &AppState, staged: &Path, duration_sec
                 Err(e) => keep_staged(&app2, &state, &staged2, duration_sec, e),
             }
         });
-        let job = state.exports.submit_then(plan, Finish::Keep, Some(on_done));
+        let job = state.exports.submit(plan, Finish::Keep, Some(on_done));
         if let Some(p) = PREV_SAVE.lock().as_mut().filter(|p| p.path == staged) {
             p.job = Some(job);
         }

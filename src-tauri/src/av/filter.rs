@@ -216,24 +216,6 @@ impl FilterGraph {
         unsafe { sys::av_buffersink_get_time_base(self.sinks[sink].1) }
     }
 
-    pub fn sink_size(&self, sink: usize) -> (u32, u32) {
-        let c = self.sinks[sink].1;
-        unsafe {
-            (
-                sys::av_buffersink_get_w(c).max(0) as u32,
-                sys::av_buffersink_get_h(c).max(0) as u32,
-            )
-        }
-    }
-
-    pub fn sink_frame_rate(&self, sink: usize) -> sys::AVRational {
-        unsafe { sys::av_buffersink_get_frame_rate(self.sinks[sink].1) }
-    }
-
-    pub fn sink_sample_rate(&self, sink: usize) -> u32 {
-        unsafe { sys::av_buffersink_get_sample_rate(self.sinks[sink].1).max(0) as u32 }
-    }
-
     /// Makes an audio sink return frames of exactly `n` samples (encoder frame size).
     pub fn set_frame_size(&mut self, sink: usize, n: usize) {
         unsafe { sys::av_buffersink_set_frame_size(self.sinks[sink].1, n as u32) }

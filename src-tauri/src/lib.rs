@@ -388,9 +388,9 @@ fn setup(
             })?;
     }
 
-    // Accent color + light/dark mode, read before the first window so it starts
-    // with the right colors.
-    theme::start_watcher(&handle);
+    // Light/dark mode, read before the first window so it starts with the right
+    // background.
+    theme::start_watcher();
 
     // Only a start with Windows (`--minimized`, from the autostart entry) stays in
     // the tray, and only with "Start minimized" on: opening Vido yourself (also
@@ -494,9 +494,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_app_info,
             update::take_update_notice,
-            commands::get_accent_colors,
             commands::get_settings,
-            commands::get_default_settings,
             commands::update_settings,
             commands::reset_settings,
             commands::complete_first_run,
@@ -523,11 +521,8 @@ pub fn run() {
             commands::prepare_audio_preview,
             commands::take_screenshot,
             commands::estimate_export,
-            commands::export_clip,
             commands::cancel_export,
             commands::save_edit,
-            commands::open_editor,
-            commands::show_main_window,
             commands::pick_folder,
             commands::get_current_game,
             commands::set_favorite,

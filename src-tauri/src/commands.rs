@@ -132,9 +132,7 @@ pub struct AppInfo {
     pub ffmpeg_version: String,
     pub portable: bool,
     pub settings_file: String,
-    pub log_dir: String,
     pub cache_dir: String,
-    pub default_output_dir: String,
     pub output_dir: String,
 }
 
@@ -145,32 +143,14 @@ pub fn get_app_info(state: AppStateRef<'_>) -> AppInfo {
         ffmpeg_version: crate::av::version(),
         portable: state.paths.portable,
         settings_file: state.settings.path().to_string_lossy().into_owned(),
-        log_dir: state.paths.log_dir.to_string_lossy().into_owned(),
         cache_dir: state.cache_dir().to_string_lossy().into_owned(),
-        default_output_dir: state
-            .paths
-            .default_output_dir
-            .to_string_lossy()
-            .into_owned(),
         output_dir: state.output_dir().to_string_lossy().into_owned(),
     }
-}
-
-/// The Windows accent palette (also injected at window creation and pushed as
-/// `accent-changed`).
-#[tauri::command]
-pub async fn get_accent_colors() -> AppResult<crate::theme::AccentColors> {
-    blocking(crate::theme::accent_colors_or_read).await
 }
 
 #[tauri::command]
 pub fn get_settings(state: AppStateRef<'_>) -> Settings {
     state.settings.get()
-}
-
-#[tauri::command]
-pub fn get_default_settings() -> Settings {
-    Settings::default()
 }
 
 /// Validates, persists and applies new settings (hotkeys, autostart, HUD,
@@ -568,22 +548,6 @@ pub async fn estimate_export(app: AppHandle, request: ExportRequest) -> AppResul
     .await
 }
 
-/// Queues an export; returns the job id. Progress arrives as events.
-#[tauri::command]
-pub async fn export_clip(app: AppHandle, request: ExportRequest) -> AppResult<String> {
-    blocking(move || {
-        check_output_path(&request)?;
-        let (info, kf) = load_for_export(&app, &request)?;
-        let plan = export::plan(&request, &info, &kf)?;
-        let _ = app.asset_protocol_scope().allow_file(&plan.output);
-        Ok(app
-            .state::<AppState>()
-            .exports
-            .submit_with(plan, Finish::Keep))
-    })
-    .await
-}
-
 #[tauri::command]
 pub fn cancel_export(state: AppStateRef<'_>, job_id: String) -> AppResult<bool> {
     if job_id.len() > 64 || !job_id.chars().all(|c| c.is_ascii_alphanumeric()) {
@@ -617,7 +581,7 @@ pub async fn save_edit(
             }
             SaveEditMode::Override => Finish::Override,
         };
-        Ok(app.state::<AppState>().exports.submit_with(plan, finish))
+        Ok(app.state::<AppState>().exports.submit(plan, finish, None))
     })
     .await
 }
@@ -625,49 +589,6 @@ pub async fn save_edit(
 // ---------------------------------------------------------------------------
 // Windows / dialogs
 // ---------------------------------------------------------------------------
-
-#[tauri::command]
-pub async fn open_editor(app: AppHandle, path: Option<String>) -> AppResult<()> {
-    let p = match path {
-        Some(p) => Some(ensure_clip(&app, &p)?),
-        None => None,
-    };
-    blocking(move || {
-        match p {
-            Some(p) => ui::open_editor(&app, &p),
-            None => crate::actions::open_editor_last(&app),
-        }
-        Ok(())
-    })
-    .await
-}
-
-#[tauri::command]
-pub fn show_main_window(app: AppHandle, page: Option<String>) -> AppResult<()> {
-    // Pages, Settings groups, and the pre-Settings ids `capture` / `audio` (see `events::Navigate`).
-    const PAGES: [&str; 13] = [
-        "overview",
-        "clips",
-        "video",
-        "audio",
-        "recording",
-        "hotkeys",
-        "overlay",
-        "settings",
-        "saving",
-        "export",
-        "general",
-        "advanced",
-        "capture",
-    ];
-    if let Some(p) = &page {
-        if !PAGES.contains(&p.as_str()) {
-            return Err(AppError::invalid("page", "unknown page"));
-        }
-    }
-    ui::show_main(&app, page.as_deref());
-    Ok(())
-}
 
 #[tauri::command]
 pub async fn pick_folder(app: AppHandle, initial: Option<String>) -> AppResult<Option<String>> {
