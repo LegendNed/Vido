@@ -22,9 +22,9 @@ use ts_rs::TS;
 
 use crate::encode::video::Rate;
 use crate::error::{AppError, AppResult, ErrorCode};
+use crate::limits::limits;
 use crate::settings::{
     AudioCodec, Container, EncoderPreference, QualityPreset, RateMode, ScalePreset, VideoCodec,
-    ALLOWED_FPS,
 };
 use probe::MediaInfo;
 
@@ -99,7 +99,7 @@ pub struct ExportRequest {
     /// Copy video packets instead of re-encoding when possible.
     pub stream_copy: bool,
     /// Animated GIF instead of a video: no sound, 15 fps, long side 480 px, at
-    /// most `GIF_MAX_SECONDS` (`container` and the encode options are ignored).
+    /// most the GIF length limit (`container` and the encode options are ignored).
     #[serde(default)]
     pub gif: bool,
 }
@@ -367,26 +367,17 @@ fn check(cond: bool, field: &str, msg: impl Into<String>) -> AppResult<()> {
     }
 }
 
-/// GIF frame rate.
-pub const GIF_FPS: i32 = 15;
-/// Longest side of a GIF in pixels.
-pub const GIF_MAX_SIDE: u32 = 480;
-/// Longest GIF (output seconds): they get big fast.
-pub const GIF_MAX_SECONDS: f64 = 30.0;
-
-/// `(w, h)` scaled down so the longer side is at most `GIF_MAX_SIDE` (even sizes).
+/// `(w, h)` scaled down so the longer side is at most the GIF limit (even sizes).
 pub fn gif_dims(w: u32, h: u32) -> (u32, u32) {
+    let max_side = limits().export.gif.max_side;
     let long = w.max(h);
-    if long <= GIF_MAX_SIDE {
+    if long <= max_side {
         return ((w & !1).max(16), (h & !1).max(16));
     }
-    let f = f64::from(GIF_MAX_SIDE) / f64::from(long);
+    let f = f64::from(max_side) / f64::from(long);
     let s = |v: u32| ((f64::from(v) * f).round() as u32 & !1).max(16);
     (s(w), s(h))
 }
-
-/// Most blur areas one export may have.
-pub const MAX_BLUR_BOXES: usize = 16;
 
 /// 9:16 output size for vertical "fit" exports: 1080×1920, or 720×1280 with the
 /// 720p preset.
@@ -485,42 +476,31 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         "trimEnd",
         "is past the end of the clip",
     )?;
+    let l = &limits().export;
     check(
-        req.trim_end - req.trim_start >= 0.1,
+        req.trim_end - req.trim_start >= l.min_selection_secs,
         "trimEnd",
-        "the selection must be at least 0.1 s long",
+        format!(
+            "the selection must be at least {} s long",
+            l.min_selection_secs
+        ),
     )?;
+    l.speed.check(req.speed, "speed")?;
     check(
-        (0.25..=4.0).contains(&req.speed),
-        "speed",
-        "must be between 0.25x and 4x",
-    )?;
-    check(
-        ALLOWED_FPS.contains(&req.fps),
+        limits().capture.fps.contains(&req.fps),
         "fps",
         "unsupported frame rate",
     )?;
-    check((0..=63).contains(&req.quality), "quality", "must be 0–63")?;
-    check(
-        (100..=200_000).contains(&req.bitrate_kbps),
-        "bitrateKbps",
-        "must be 100–200000 kbps",
-    )?;
+    l.quality.check(req.quality, "quality")?;
+    l.bitrate_kbps.check(req.bitrate_kbps, "bitrateKbps")?;
     check(
         req.max_bitrate_kbps == 0 || req.max_bitrate_kbps >= req.bitrate_kbps,
         "maxBitrateKbps",
         "must be 0 (auto) or at least the average bitrate",
     )?;
-    check(
-        (1.0..=10_000.0).contains(&req.target_size_mb),
-        "targetSizeMb",
-        "must be 1–10000 MB",
-    )?;
-    check(
-        (32..=512).contains(&req.audio_bitrate_kbps),
-        "audioBitrateKbps",
-        "must be 32–512 kbps",
-    )?;
+    l.target_size_mb.check(req.target_size_mb, "targetSizeMb")?;
+    l.audio_bitrate_kbps
+        .check(req.audio_bitrate_kbps, "audioBitrateKbps")?;
     check(
         req.fade_in >= 0.0 && req.fade_out >= 0.0,
         "fadeIn",
@@ -528,7 +508,7 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
     )?;
     if let Some(c) = req.crop {
         check(
-            c.width >= 16 && c.height >= 16,
+            c.width >= l.crop_min_px && c.height >= l.crop_min_px,
             "crop",
             "crop area is too small",
         )?;
@@ -539,13 +519,13 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         )?;
     }
     check(
-        req.blur.len() <= MAX_BLUR_BOXES,
+        req.blur.len() <= l.max_blur_areas,
         "blur",
         "too many blur areas",
     )?;
     for b in &req.blur {
         check(
-            b.width >= 8 && b.height >= 8,
+            b.width >= l.blur_min_px && b.height >= l.blur_min_px,
             "blur",
             "blur area is too small",
         )?;
@@ -591,9 +571,12 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         "fades are longer than the clip",
     )?;
     check(
-        !req.gif || out_dur <= GIF_MAX_SECONDS + 1e-6,
+        !req.gif || out_dur <= l.gif.max_seconds + 1e-6,
         "trimEnd",
-        format!("a GIF can be at most {GIF_MAX_SECONDS:.0} s long; trim the selection"),
+        format!(
+            "a GIF can be at most {:.0} s long; trim the selection",
+            l.gif.max_seconds
+        ),
     )?;
 
     let video = if copy_video {
@@ -619,10 +602,11 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         let blur = req.blur.iter().map(even).collect();
         if req.gif {
             let (width, height) = gif_dims(width, height);
-            let fps = if v.fps > 0.0 && v.fps < f64::from(GIF_FPS) {
+            let gif_fps = limits().export.gif.fps;
+            let fps = if v.fps > 0.0 && v.fps < f64::from(gif_fps) {
                 (v.fps.round().max(1.0) as i32, 1)
             } else {
-                (GIF_FPS, 1)
+                (gif_fps, 1)
             };
             return finish_plan(
                 req,

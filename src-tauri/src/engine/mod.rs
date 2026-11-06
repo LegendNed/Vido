@@ -230,7 +230,7 @@ fn limits_for(s: &Settings) -> Limits {
             s.capture.buffer_seconds
                 + s.capture.keyframe_interval_sec
                 + if s.saving.extend_on_resave {
-                    crate::settings::EXTEND_WINDOW_SECS
+                    crate::limits::limits().saving.extend_window_secs
                 } else {
                     0
                 },
@@ -809,7 +809,8 @@ impl Engine {
             .buffer
             .wait_for_streams(end_us, Duration::from_millis(700));
         let epoch = self.inner.buffer.epoch().map(|e| e.id);
-        let window = Duration::from_secs(u64::from(crate::settings::EXTEND_WINDOW_SECS));
+        let window =
+            Duration::from_secs(u64::from(crate::limits::limits().saving.extend_window_secs));
         let extend_from = self.inner.last_save.lock().as_ref().and_then(|l| {
             (settings.saving.extend_on_resave && Some(l.epoch) == epoch && l.at.elapsed() <= window)
                 .then_some(l.start_us)

@@ -190,7 +190,8 @@ fn open_source(
         TargetSpec::Window { hwnd, .. } => {
             let s = WgcSource::for_window(gpu, HWND(*hwnd as *mut _), cfg.capture_cursor, fps)?;
             let size = s.initial_size();
-            if size.0 < 64 || size.1 < 64 {
+            let min = crate::limits::limits().capture.region_px.min;
+            if size.0 < min || size.1 < min {
                 return Err(AppError::new(
                     ErrorCode::Capture,
                     "the selected window is minimized or too small to capture",
@@ -254,8 +255,9 @@ fn init(cfg: &VideoConfig) -> AppResult<(Running, VideoInfo)> {
 
     let (crop, content) = match &cfg.target {
         TargetSpec::Region { rect, .. } => {
-            let x = rect.x.min(src_size.0.saturating_sub(64));
-            let y = rect.y.min(src_size.1.saturating_sub(64));
+            let min = crate::limits::limits().capture.region_px.min;
+            let x = rect.x.min(src_size.0.saturating_sub(min));
+            let y = rect.y.min(src_size.1.saturating_sub(min));
             let w = rect.w.min(src_size.0 - x) & !1;
             let h = rect.h.min(src_size.1 - y) & !1;
             (Some(Rect { x, y, w, h }), (w, h))

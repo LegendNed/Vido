@@ -9,9 +9,7 @@ use vido_lib::buffer::{Epoch, Limits, NewPacket, ReplayBuffer, Storage, StreamIn
 use vido_lib::encode::audio::AudioEncoder;
 use vido_lib::encode::video::{Rate, VideoEncoder, VideoEncoderConfig};
 use vido_lib::export::{probe, remux::write_snapshot};
-use vido_lib::settings::{
-    AudioCodec, Container, EncoderPreference, QualityPreset, VideoCodec, MAX_AUDIO_TRACKS,
-};
+use vido_lib::settings::{AudioCodec, Container, EncoderPreference, QualityPreset, VideoCodec};
 
 const W: u32 = 320;
 const H: u32 = 240;
@@ -59,7 +57,7 @@ fn mix_plus_sixteen_sources_survive_instant_save() {
     .unwrap();
     // Same layout as the audio engine: [mix][one per source].
     let titles: Vec<String> = std::iter::once("Mix".to_string())
-        .chain((1..=MAX_AUDIO_TRACKS).map(|i| format!("Source {i}")))
+        .chain((1..=vido_lib::limits::limits().audio.max_tracks).map(|i| format!("Source {i}")))
         .collect();
     let mut aencs: Vec<AudioEncoder> = titles
         .iter()
@@ -80,7 +78,10 @@ fn mix_plus_sixteen_sources_survive_instant_save() {
             title: t.clone(),
         });
     }
-    assert_eq!(streams.len(), 2 + MAX_AUDIO_TRACKS);
+    assert_eq!(
+        streams.len(),
+        2 + vido_lib::limits::limits().audio.max_tracks
+    );
     let limits = Limits {
         target_us: 60_000_000,
         max_bytes: None,

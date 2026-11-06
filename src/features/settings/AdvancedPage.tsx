@@ -15,6 +15,7 @@ import { LOG_LEVELS } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import { LIMITS } from "../../lib/limits";
 
 /** Encoder internals, capture fallbacks, cache and logs, reset, about. */
 export function AdvancedPage() {
@@ -57,8 +58,8 @@ export function AdvancedPage() {
         >
           <NumberInput
             value={settings.capture.keyframeIntervalSec}
-            min={1}
-            max={5}
+            min={LIMITS.capture.keyframeIntervalSec.min}
+            max={LIMITS.capture.keyframeIntervalSec.max}
             suffix="s"
             onChange={(v) => {
               update((d) => {
@@ -69,13 +70,13 @@ export function AdvancedPage() {
         </Field>
         <Field
           label="Hardware queue depth"
-          description="Frames the GPU encoder may buffer (1–8)."
+          description={`Frames the GPU encoder may buffer (${LIMITS.advanced.hwQueueDepth.min}–${LIMITS.advanced.hwQueueDepth.max}).`}
           error={err("advanced.hwQueueDepth")}
         >
           <NumberInput
             value={adv.hwQueueDepth}
-            min={1}
-            max={8}
+            min={LIMITS.advanced.hwQueueDepth.min}
+            max={LIMITS.advanced.hwQueueDepth.max}
             onChange={(v) => {
               update((d) => {
                 d.advanced.hwQueueDepth = v;
@@ -90,8 +91,8 @@ export function AdvancedPage() {
         >
           <NumberInput
             value={adv.cpuEncoderThreads}
-            min={0}
-            max={64}
+            min={LIMITS.advanced.cpuEncoderThreads.min}
+            max={LIMITS.advanced.cpuEncoderThreads.max}
             onChange={(v) => {
               update((d) => {
                 d.advanced.cpuEncoderThreads = v;
@@ -214,7 +215,10 @@ export function AdvancedPage() {
             onClick={() => void commands.openFolder("cache")}
           />
         </Field>
-        <Field label="Log level" description="Logs rotate at 5 MB (5 files kept).">
+        <Field
+          label="Log level"
+          description={`Logs rotate at ${LIMITS.app.logFileMb} MB (${LIMITS.app.logFiles} files kept).`}
+        >
           <Select
             value={adv.logLevel}
             options={LOG_LEVELS}

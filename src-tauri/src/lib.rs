@@ -18,6 +18,7 @@ pub mod games;
 pub mod hotkeys;
 pub mod hud;
 pub mod library;
+pub mod limits;
 pub mod logging;
 pub mod paths;
 pub mod settings;

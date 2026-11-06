@@ -326,7 +326,10 @@ pub fn list_windows() -> Vec<WindowInfo> {
         .into_iter()
         .filter(|h| is_capturable(*h, own))
         .filter_map(window_info)
-        .filter(|w| w.width >= 64 && w.height >= 64 || w.minimized)
+        .filter(|w| {
+            let min = crate::limits::limits().capture.region_px.min;
+            w.width >= min && w.height >= min || w.minimized
+        })
         .collect()
 }
 

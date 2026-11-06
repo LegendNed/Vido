@@ -14,9 +14,6 @@ use tracing_subscriber::{fmt, reload, EnvFilter, Registry};
 
 use crate::settings::LogLevel;
 
-const MAX_LOG_BYTES: usize = 5 * 1024 * 1024;
-const MAX_LOG_FILES: usize = 5;
-
 type ReloadHandle = reload::Handle<EnvFilter, Registry>;
 static RELOAD: OnceLock<ReloadHandle> = OnceLock::new();
 
@@ -42,8 +39,8 @@ fn filter_for(level: LogLevel) -> EnvFilter {
 pub fn init(log_dir: &Path, level: LogLevel) -> LogGuard {
     let writer = FileRotate::new(
         log_dir.join("vido.log"),
-        AppendCount::new(MAX_LOG_FILES),
-        ContentLimit::BytesSurpassed(MAX_LOG_BYTES),
+        AppendCount::new(crate::limits::limits().app.log_files),
+        ContentLimit::BytesSurpassed(crate::limits::limits().app.log_file_mb * 1024 * 1024),
         Compression::None,
         None,
     );

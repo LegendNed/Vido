@@ -34,6 +34,7 @@ import { useApp } from "../../stores/app";
 import { QualityCards } from "./QualityCards";
 import { applyPreset } from "./recordingPresets";
 import BUFFER_PRESETS from "../../../config/clip-lengths.json";
+import { LIMITS } from "../../lib/limits";
 
 /** Video source, quality and replay buffer: the video half of the Recording page. */
 export function CaptureSettings() {
@@ -348,8 +349,8 @@ export function CaptureSettings() {
         >
           <Slider
             value={c.bufferSeconds}
-            min={5}
-            max={600}
+            min={LIMITS.capture.bufferSeconds.min}
+            max={LIMITS.capture.bufferSeconds.max}
             step={5}
             width={180}
             onChange={(v) => {
@@ -360,8 +361,8 @@ export function CaptureSettings() {
           />
           <NumberInput
             value={c.bufferSeconds}
-            min={5}
-            max={600}
+            min={LIMITS.capture.bufferSeconds.min}
+            max={LIMITS.capture.bufferSeconds.max}
             suffix="s"
             width={64}
             onChange={(v) => {
@@ -452,8 +453,8 @@ export function CaptureSettings() {
           {c.bufferMaxMb !== null && (
             <NumberInput
               value={c.bufferMaxMb / 1024}
-              min={1}
-              max={20}
+              min={LIMITS.capture.bufferMaxMb.min / 1024}
+              max={LIMITS.capture.bufferMaxMb.max / 1024}
               suffix="GB"
               width={56}
               onChange={(v) => {

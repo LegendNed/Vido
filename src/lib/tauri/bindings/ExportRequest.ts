@@ -46,6 +46,6 @@ keepMixedTracks: boolean, fadeIn: number, fadeOut: number, audioCodec: AudioCode
 streamCopy: boolean, 
 /**
  * Animated GIF instead of a video: no sound, 15 fps, long side 480 px, at
- * most `GIF_MAX_SECONDS` (`container` and the encode options are ignored).
+ * most the GIF length limit (`container` and the encode options are ignored).
  */
 gif: boolean, };

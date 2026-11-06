@@ -1,0 +1,43 @@
+{
+  "capture": {
+    "bufferSeconds": { "min": 5, "max": 600 },
+    "bufferMaxMb": { "min": 1024, "max": 20480 },
+    "fps": [0, 24, 30, 48, 60, 120],
+    "customBitrateKbps": { "min": 1000, "max": 200000 },
+    "keyframeIntervalSec": { "min": 1, "max": 5 },
+    "regionPx": { "min": 64, "max": 16384 }
+  },
+  "audio": {
+    "maxTracks": 16,
+    "trackNameChars": 64,
+    "bitrateKbps": { "min": 48, "max": 320 },
+    "volume": { "min": 0, "max": 2 },
+    "gainDb": { "min": -20, "max": 30 }
+  },
+  "saving": {
+    "extendWindowSecs": 15,
+    "filenameTokens": ["date", "time", "game", "source", "duration"]
+  },
+  "export": {
+    "quality": { "min": 0, "max": 63 },
+    "bitrateKbps": { "min": 100, "max": 200000 },
+    "maxBitrateKbps": 400000,
+    "targetSizeMb": { "min": 1, "max": 10000 },
+    "audioBitrateKbps": { "min": 32, "max": 512 },
+    "speed": { "min": 0.25, "max": 4 },
+    "minSelectionSecs": 0.1,
+    "cropMinPx": 16,
+    "blurMinPx": 8,
+    "maxBlurAreas": 16,
+    "gif": { "fps": 15, "maxSide": 480, "maxSeconds": 30 }
+  },
+  "advanced": {
+    "cpuEncoderThreads": { "min": 0, "max": 64 },
+    "hwQueueDepth": { "min": 1, "max": 8 }
+  },
+  "app": {
+    "updateCheckHours": 6,
+    "logFileMb": 5,
+    "logFiles": 5
+  }
+}

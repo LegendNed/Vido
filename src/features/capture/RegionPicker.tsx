@@ -4,6 +4,7 @@ import { Button } from "../../components/controls";
 import { windowInit } from "../../lib/init";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage } from "../../lib/tauri/types";
+import { LIMITS } from "../../lib/limits";
 
 interface Pt {
   x: number;
@@ -36,7 +37,8 @@ export function RegionPicker() {
         height: Math.round(rect.h * dpr),
       }
     : null;
-  const valid = phys !== null && phys.width >= 64 && phys.height >= 64;
+  const min = LIMITS.capture.regionPx.min;
+  const valid = phys !== null && phys.width >= min && phys.height >= min;
 
   const confirm = async (region = phys) => {
     if (!display || !region) return;

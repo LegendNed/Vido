@@ -11,18 +11,9 @@ use ts_rs::TS;
 
 use crate::audio::DeviceKind;
 use crate::error::{AppError, AppResult};
+use crate::limits::limits;
 
 pub const SETTINGS_VERSION: u32 = 1;
-pub const BUFFER_SECONDS_MIN: u32 = 5;
-pub const BUFFER_SECONDS_MAX: u32 = 600;
-pub const BUFFER_MAX_MB_MIN: u32 = 1024;
-pub const BUFFER_MAX_MB_MAX: u32 = 20 * 1024;
-pub const ALLOWED_FPS: [u32; 6] = [0, 24, 30, 48, 60, 120];
-/// Audio sources (checked devices) per session; the clip gets these plus the mix track.
-pub const MAX_AUDIO_TRACKS: usize = 16;
-/// How long after a save a second save extends it (see `extend_on_resave`).
-pub const EXTEND_WINDOW_SECS: u32 = 15;
-pub const FILENAME_TOKENS: [&str; 5] = ["date", "time", "game", "source", "duration"];
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -842,19 +833,6 @@ fn check(cond: bool, field: &str, msg: impl Into<String>) -> AppResult<()> {
     }
 }
 
-fn check_range<T: PartialOrd + std::fmt::Display + Copy>(
-    v: T,
-    lo: T,
-    hi: T,
-    field: &str,
-) -> AppResult<()> {
-    check(
-        v >= lo && v <= hi,
-        field,
-        format!("must be between {lo} and {hi} (got {v})"),
-    )
-}
-
 fn check_finite(v: f64, field: &str) -> AppResult<()> {
     check(v.is_finite(), field, "must be a finite number")
 }
@@ -975,37 +953,21 @@ impl Settings {
 
 impl CaptureSettings {
     pub fn validate(&self) -> AppResult<()> {
+        let l = &limits().capture;
         check(
-            ALLOWED_FPS.contains(&self.fps),
+            l.fps.contains(&self.fps),
             "capture.fps",
             "must be one of 24, 30, 48, 60, 120 or native",
         )?;
-        check_range(
-            self.buffer_seconds,
-            BUFFER_SECONDS_MIN,
-            BUFFER_SECONDS_MAX,
-            "capture.bufferSeconds",
-        )?;
+        l.buffer_seconds
+            .check(self.buffer_seconds, "capture.bufferSeconds")?;
         if let Some(mb) = self.buffer_max_mb {
-            check_range(
-                mb,
-                BUFFER_MAX_MB_MIN,
-                BUFFER_MAX_MB_MAX,
-                "capture.bufferMaxMb",
-            )?;
+            l.buffer_max_mb.check(mb, "capture.bufferMaxMb")?;
         }
-        check_range(
-            self.custom_bitrate_kbps,
-            1_000,
-            200_000,
-            "capture.customBitrateKbps",
-        )?;
-        check_range(
-            self.keyframe_interval_sec,
-            1,
-            5,
-            "capture.keyframeIntervalSec",
-        )?;
+        l.custom_bitrate_kbps
+            .check(self.custom_bitrate_kbps, "capture.customBitrateKbps")?;
+        l.keyframe_interval_sec
+            .check(self.keyframe_interval_sec, "capture.keyframeIntervalSec")?;
         if let Some(id) = &self.monitor_id {
             check(
                 !id.is_empty() && id.len() <= 256,
@@ -1039,8 +1001,8 @@ impl CaptureSettings {
                     "capture.region",
                     "region has no display",
                 )?;
-                check_range(r.width, 64, 16_384, "capture.region.width")?;
-                check_range(r.height, 64, 16_384, "capture.region.height")?;
+                l.region_px.check(r.width, "capture.region.width")?;
+                l.region_px.check(r.height, "capture.region.height")?;
                 check(
                     r.x >= 0 && r.y >= 0,
                     "capture.region",
@@ -1083,7 +1045,9 @@ impl AudioSettings {
             "audio.sampleRate",
             "must be 44100 or 48000",
         )?;
-        check_range(self.bitrate_kbps, 48, 320, "audio.bitrateKbps")?;
+        let l = &limits().audio;
+        l.bitrate_kbps
+            .check(self.bitrate_kbps, "audio.bitrateKbps")?;
         if self.codec == AudioCodec::Opus {
             check(
                 self.sample_rate == 48_000,
@@ -1092,9 +1056,9 @@ impl AudioSettings {
             )?;
         }
         check(
-            self.tracks.len() <= MAX_AUDIO_TRACKS,
+            self.tracks.len() <= l.max_tracks,
             "audio.tracks",
-            format!("at most {MAX_AUDIO_TRACKS} audio sources are supported"),
+            format!("at most {} audio sources are supported", l.max_tracks),
         )?;
         check(
             self.mixed_track || self.separate_tracks,
@@ -1116,7 +1080,7 @@ impl AudioSettings {
             )?;
             check(ids.insert(t.id.as_str()), &f("id"), "duplicate track id")?;
             check(
-                !t.name.trim().is_empty() && t.name.chars().count() <= 64,
+                !t.name.trim().is_empty() && t.name.chars().count() <= l.track_name_chars,
                 &f("name"),
                 "name must be 1–64 characters",
             )?;
@@ -1134,9 +1098,9 @@ impl AudioSettings {
                 ));
             }
             check_finite(f64::from(t.volume), &f("volume"))?;
-            check_range(t.volume, 0.0, 2.0, &f("volume"))?;
+            l.volume.check(t.volume, &f("volume"))?;
             check_finite(f64::from(t.gain_db), &f("gainDb"))?;
-            check_range(t.gain_db, -20.0, 30.0, &f("gainDb"))?;
+            l.gain_db.check(t.gain_db, &f("gainDb"))?;
             if t.noise_suppression {
                 check(
                     t.kind != TrackKind::Desktop,
@@ -1253,7 +1217,7 @@ pub fn validate_filename_template(t: &str) -> AppResult<()> {
             .ok_or_else(|| AppError::invalid(field, "unclosed '{'"))?;
         let token = &after[..end];
         check(
-            FILENAME_TOKENS.contains(&token),
+            limits().saving.filename_tokens.iter().any(|t| t == token),
             field,
             format!(
                 "unknown token {{{token}}}; use {{date}}, {{time}}, {{game}}, {{source}} or {{duration}}"
@@ -1306,20 +1270,24 @@ impl ExportDefaults {
     /// Validates with error fields under `prefix` (`export`, `saving.reencode`).
     pub fn validate_at(&self, prefix: &str) -> AppResult<()> {
         let f = |name: &str| format!("{prefix}.{name}");
-        check_range(self.quality, 0, 63, &f("quality"))?;
-        check_range(self.bitrate_kbps, 100, 200_000, &f("bitrateKbps"))?;
+        let l = &limits().export;
+        l.quality.check(self.quality, &f("quality"))?;
+        l.bitrate_kbps.check(self.bitrate_kbps, &f("bitrateKbps"))?;
         if self.max_bitrate_kbps != 0 {
             check(
-                self.max_bitrate_kbps >= self.bitrate_kbps && self.max_bitrate_kbps <= 400_000,
+                self.max_bitrate_kbps >= self.bitrate_kbps
+                    && self.max_bitrate_kbps <= l.max_bitrate_kbps,
                 &f("maxBitrateKbps"),
                 "peak bitrate must be at least the average bitrate",
             )?;
         }
         check_finite(self.target_size_mb, &f("targetSizeMb"))?;
-        check_range(self.target_size_mb, 1.0, 10_000.0, &f("targetSizeMb"))?;
-        check_range(self.audio_bitrate_kbps, 32, 512, &f("audioBitrateKbps"))?;
+        l.target_size_mb
+            .check(self.target_size_mb, &f("targetSizeMb"))?;
+        l.audio_bitrate_kbps
+            .check(self.audio_bitrate_kbps, &f("audioBitrateKbps"))?;
         check(
-            ALLOWED_FPS.contains(&self.fps),
+            limits().capture.fps.contains(&self.fps),
             &f("fps"),
             "must be one of 24, 30, 48, 60, 120 or source",
         )?;
@@ -1358,13 +1326,11 @@ pub fn parse_encoder_options(s: &str) -> AppResult<Vec<(String, String)>> {
 impl AdvancedSettings {
     pub fn validate(&self) -> AppResult<()> {
         check_folder(&self.cache_dir, "advanced.cacheDir")?;
-        check_range(
-            self.cpu_encoder_threads,
-            0,
-            64,
-            "advanced.cpuEncoderThreads",
-        )?;
-        check_range(self.hw_queue_depth, 1, 8, "advanced.hwQueueDepth")?;
+        let l = &limits().advanced;
+        l.cpu_encoder_threads
+            .check(self.cpu_encoder_threads, "advanced.cpuEncoderThreads")?;
+        l.hw_queue_depth
+            .check(self.hw_queue_depth, "advanced.hwQueueDepth")?;
         check(
             self.encoder_options.len() <= 512,
             "advanced.encoderOptions",

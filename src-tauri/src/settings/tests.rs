@@ -245,10 +245,10 @@ fn field_of(a: &AudioSettings) -> Option<String> {
 }
 
 #[test]
-fn audio_allows_sixteen_sources() {
-    assert_eq!(MAX_AUDIO_TRACKS, 16);
+fn audio_allows_the_maximum_sources() {
+    let max = crate::limits::limits().audio.max_tracks;
     let mut a = AudioSettings {
-        tracks: (0..MAX_AUDIO_TRACKS)
+        tracks: (0..max)
             .map(|i| {
                 let kind = if i % 2 == 0 {
                     TrackKind::Desktop

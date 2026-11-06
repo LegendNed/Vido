@@ -19,6 +19,7 @@ import { errorMessage, type AudioDeviceInfo, type AudioTrackSettings } from "../
 import { useApp } from "../../stores/app";
 import { AudioDeviceChecklist, type Level } from "./AudioDeviceChecklist";
 import { trackSummary } from "./devices";
+import { LIMITS } from "../../lib/limits";
 
 /** Audio devices and format: the audio half of the Recording page. */
 export function AudioSettings() {
@@ -74,7 +75,7 @@ export function AudioSettings() {
           value={t.name}
           width={220}
           onCommit={(v) => {
-            const name = Array.from(v.trim()).slice(0, 64).join("");
+            const name = Array.from(v.trim()).slice(0, LIMITS.audio.trackNameChars).join("");
             setTrack(i, (x) => (x.name = name || x.name));
           }}
         />
@@ -90,8 +91,8 @@ export function AudioSettings() {
         <span className="muted small">Mute</span>
         <Slider
           value={Math.round(t.volume * 100)}
-          min={0}
-          max={200}
+          min={LIMITS.audio.volume.min * 100}
+          max={LIMITS.audio.volume.max * 100}
           width={160}
           onChange={(v) => {
             setTrack(i, (x) => (x.volume = v / 100));
@@ -104,8 +105,8 @@ export function AudioSettings() {
       <Field label="Gain" description="Extra boost for quiet microphones.">
         <NumberInput
           value={t.gainDb}
-          min={-20}
-          max={30}
+          min={LIMITS.audio.gainDb.min}
+          max={LIMITS.audio.gainDb.max}
           step={0.5}
           decimals={1}
           suffix="dB"

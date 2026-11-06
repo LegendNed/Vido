@@ -1,6 +1,6 @@
 // Device checklist model: every ticked device is one audio track (see `AudioSettings`
 // in src-tauri/src/settings). Rust validates the result: at most one track per
-// (direction, device) and at most MAX_AUDIO_TRACKS tracks.
+// (direction, device) and at most `LIMITS.audio.maxTracks` tracks.
 
 import type {
   AudioDeviceInfo,
@@ -8,10 +8,10 @@ import type {
   AudioTrackSettings,
   DeviceKind,
 } from "../../lib/tauri/types";
+import { LIMITS } from "../../lib/limits";
 
-/** Mirrors `settings::MAX_AUDIO_TRACKS`. */
-export const MAX_AUDIO_TRACKS = 16;
-const NAME_MAX = 64;
+export const MAX_AUDIO_TRACKS = LIMITS.audio.maxTracks;
+const NAME_MAX = LIMITS.audio.trackNameChars;
 
 /** Which endpoints a track records; legacy `input` tracks are inputs. */
 export function directionOf(t: AudioTrackSettings): DeviceKind {
@@ -101,7 +101,7 @@ export function deviceRows(
   return rows;
 }
 
-/** Track title for a newly ticked device: the device name (max. 64 characters). */
+/** Track title for a newly ticked device: the device name, shortened to the name limit. */
 export function trackNameFor(row: Pick<DeviceRow, "direction" | "deviceId" | "label">): string {
   if (row.deviceId === null) return row.direction === "output" ? "Desktop audio" : "Microphone";
   const chars = Array.from(row.label.trim() || fallbackName(row.direction));

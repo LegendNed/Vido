@@ -6,6 +6,7 @@ import { SIDEBAR_OPTIONS } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import { LIMITS } from "../../lib/limits";
 
 /** Settings most people touch: appearance, the setup wizard, startup and tray, updates. */
 export function GeneralPage() {
@@ -104,7 +105,7 @@ export function GeneralPage() {
         </Field>
         <Field
           label="Check for updates automatically"
-          description="At start and every 6 hours. Only shows the Update button at the top; nothing is installed."
+          description={`At start and every ${LIMITS.app.updateCheckHours} hours. Only shows the Update button at the top; nothing is installed.`}
         >
           <Toggle
             label="Check for updates automatically"

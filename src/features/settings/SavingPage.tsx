@@ -16,6 +16,7 @@ import {
 } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { EncodeOptions } from "../export/EncodeOptions";
+import { LIMITS } from "../../lib/limits";
 
 function previewName(template: string): string {
   const now = new Date();
@@ -138,7 +139,7 @@ export function SavingPage() {
         </Field>
         <Field
           label="Make it longer"
-          description="Save again within 15 seconds and both saves become one longer clip from the first save's start (the shorter one goes to the Recycle Bin). The buffer keeps 15 s more for this."
+          description={`Save again within ${LIMITS.saving.extendWindowSecs} seconds and both saves become one longer clip from the first save's start (the shorter one goes to the Recycle Bin). The buffer keeps ${LIMITS.saving.extendWindowSecs} s more for this.`}
         >
           <Toggle
             label="Make it longer"
