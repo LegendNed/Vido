@@ -412,7 +412,7 @@ pub fn recover_staged(state: &AppState) {
 /// re-encoding the video. Mixed audio keeps just the recorded "Mix" track when
 /// the clip has one (it already contains every source), else mixes all tracks.
 fn reencode_request(path: &Path, info: &MediaInfo, d: &ExportDefaults) -> ExportRequest {
-    let has_mix = info.audio.len() > 1 && info.audio[0].1.title == "Mix";
+    let has_mix = info.has_recorded_mix();
     let only_mix = d.mix_audio && has_mix;
     ExportRequest {
         input_path: path.to_string_lossy().into_owned(),

@@ -47,6 +47,13 @@ pub struct MediaInfo {
     pub audio: Vec<(usize, ClipAudioTrack)>,
 }
 
+impl MediaInfo {
+    /// Whether the first audio track is Vido's mix of the others.
+    pub fn has_recorded_mix(&self) -> bool {
+        self.audio.len() > 1 && self.audio[0].1.title == crate::settings::MIX_TRACK_TITLE
+    }
+}
+
 pub fn video_codec_of(id: sys::AVCodecID) -> Option<VideoCodec> {
     match id {
         sys::AVCodecID::AV_CODEC_ID_H264 => Some(VideoCodec::H264),

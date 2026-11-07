@@ -7,6 +7,10 @@ export type ClipInfo = { path: string, fileName: string, sizeBytes: number,
  */
 modifiedMs: number, durationSec: number, width: number, height: number, fps: number, videoCodec: string, container: string, audioTracks: Array<ClipAudioTrack>, 
 /**
+ * The first audio track is the mix of the others.
+ */
+recordedMix: boolean, 
+/**
  * Absolute path of a PNG thumbnail (load via the asset protocol).
  */
 thumbnail?: string, 

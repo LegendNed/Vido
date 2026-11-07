@@ -64,11 +64,6 @@ export type LaneSet = Pick<EditState, "lanes" | "recordedMix">;
 
 export const UNITY: Lane = { muted: false, volume: 1 };
 
-export function hasMixStructure(d: ClipDetails): boolean {
-  const t = d.info.audioTracks;
-  return t.length > 1 && t[0]?.title === "Mix";
-}
-
 export function initialState(d: ClipDetails, defaults: ExportDefaults): EditState {
   return {
     trimStart: 0,
@@ -81,7 +76,7 @@ export function initialState(d: ClipDetails, defaults: ExportDefaults): EditStat
     fadeIn: 0,
     fadeOut: 0,
     lanes: d.info.audioTracks.map(() => UNITY),
-    recordedMix: hasMixStructure(d),
+    recordedMix: d.info.recordedMix,
     x: {
       ...defaults,
       // "Original" (the default): trim-only edits export lossless and instant.

@@ -118,7 +118,7 @@ impl AudioEngine {
             let e = AudioEncoder::open(cfg.codec, cfg.sample_rate, 2, cfg.bitrate_kbps, true)?;
             streams.push(AudioStream {
                 title: if cfg.tracks.len() > 1 {
-                    "Mix".into()
+                    crate::settings::MIX_TRACK_TITLE.into()
                 } else {
                     cfg.tracks[0].name.clone()
                 },

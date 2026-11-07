@@ -17,8 +17,8 @@ import {
   type ExportOpts,
   type QuickFormat,
   type Vertical,
-} from "../editor/model";
-import { EncodeOptions } from "./EncodeOptions";
+} from "./model";
+import { EncodeOptions } from "../export/EncodeOptions";
 import { LIMITS } from "../../lib/limits";
 
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;

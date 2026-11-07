@@ -20,6 +20,7 @@ function clip(name: string, o: Partial<ClipInfo> = {}): ClipInfo {
     videoCodec: "h264",
     container: "mp4",
     audioTracks: [],
+    recordedMix: false,
     favorite: false,
     ...o,
   };

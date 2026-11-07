@@ -518,6 +518,9 @@ pub struct AudioTrackSettings {
     pub noise_suppression: bool,
 }
 
+/// Title of the first audio track when a clip has several: all the others mixed.
+pub const MIX_TRACK_TITLE: &str = "Mix";
+
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]

@@ -36,6 +36,8 @@ pub struct ClipInfo {
     pub video_codec: String,
     pub container: String,
     pub audio_tracks: Vec<probe::ClipAudioTrack>,
+    /// The first audio track is the mix of the others.
+    pub recorded_mix: bool,
     /// Absolute path of a PNG thumbnail (load via the asset protocol).
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -123,6 +125,7 @@ impl ClipLibrary {
                 .map(|e| e.to_string_lossy().to_lowercase())
                 .unwrap_or_default(),
             audio_tracks: m.audio.iter().map(|(_, a)| a.clone()).collect(),
+            recorded_mix: m.has_recorded_mix(),
             thumbnail: thumb.exists().then(|| thumb.to_string_lossy().into_owned()),
             favorite: false,
         };

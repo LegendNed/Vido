@@ -12,7 +12,7 @@ import {
 } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { clipSrc, unloadVideo } from "../clips/media";
-import { ExportPanel } from "../export/ExportPanel";
+import { ExportPanel } from "./ExportPanel";
 import { activePreset } from "../export/presets";
 import type { LaneView } from "./AudioLane";
 import { CropBar } from "./CropBar";
@@ -771,7 +771,7 @@ function ClipEditor({
               <SaveActions
                 path={info.path}
                 state={s}
-                canOverride={hasEdits(s, initial) || activePreset(s.x)?.id !== "original"}
+                canOverride={hasEdits(s, initial) || activePreset(s.x)?.needsCopy !== true}
                 release={releaseVideo}
                 restore={restoreVideo}
                 onReplaced={onReplaced}
