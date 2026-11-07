@@ -1,6 +1,6 @@
 /**
  * Search over the settings UI. The Settings page provides `SettingsSearchContext`;
- * `Field`, `Section` and `SearchBlock` (components/ui.tsx) read it to hide themselves
+ * `Field`, `Section` and `SearchBlock` (components/controls.tsx) read it to hide themselves
  * when they don't match and to highlight the matched words. Outside the Settings page
  * there is no context and they render normally, so any page built from those
  * components is searchable without extra work.
