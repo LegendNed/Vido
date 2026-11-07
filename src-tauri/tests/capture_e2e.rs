@@ -53,8 +53,13 @@ fn start_live(
         advanced: AdvancedSettings::default(),
         caps: None,
     };
-    let mut video =
-        VideoPipeline::start(cfg, clock.clone(), buffer.clone(), 0).expect("video start");
+    let mut video = VideoPipeline::start(
+        cfg,
+        clock.clone(),
+        buffer.clone(),
+        vido_lib::buffer::VIDEO_STREAM,
+    )
+    .expect("video start");
     let mut audio = with_audio.then(|| {
         AudioEngine::start(
             AudioEngineConfig {
@@ -72,7 +77,7 @@ fn start_live(
             },
             clock.clone(),
             buffer.clone(),
-            1,
+            vido_lib::buffer::FIRST_AUDIO_STREAM,
         )
         .expect("audio start")
     });

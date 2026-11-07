@@ -44,6 +44,10 @@ pub struct StreamInfo {
     pub title: String,
 }
 
+/// A session's stream numbers: video first, then the audio streams in order.
+pub const VIDEO_STREAM: u8 = 0;
+pub const FIRST_AUDIO_STREAM: u8 = 1;
+
 /// Describes the streams of one continuous encoder session. Packets from
 /// different epochs are never mixed in one file.
 pub struct Epoch {

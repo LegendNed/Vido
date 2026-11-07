@@ -616,7 +616,7 @@ impl Engine {
             },
             clock.clone(),
             buffer.clone(),
-            1,
+            crate::buffer::FIRST_AUDIO_STREAM,
         )?;
         let caps = self.inner.caps.cached();
         let mut video = VideoPipeline::start(
@@ -628,7 +628,7 @@ impl Engine {
             },
             clock.clone(),
             buffer.clone(),
-            0,
+            crate::buffer::VIDEO_STREAM,
         )?;
 
         let info = &video.info;
