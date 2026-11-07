@@ -1095,7 +1095,6 @@ impl Engine {
                         st.black_warned = false;
                         set_warning(&mut st.warnings, Warning::BlackFrames, None);
                     }
-                    // Audio devices that disappeared.
                     let statuses = s.audio.statuses();
                     for a in statuses {
                         let lost = a.state == SourceState::Lost;

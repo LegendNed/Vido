@@ -27,7 +27,6 @@ pub struct HotkeyStatus {
     pub error: Option<String>,
 }
 
-/// Owns the action ↔ shortcut mapping and registration state.
 #[derive(Default)]
 pub struct HotkeyManager {
     by_id: Mutex<HashMap<u32, HotkeyAction>>,

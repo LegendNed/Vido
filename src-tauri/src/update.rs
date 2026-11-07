@@ -29,7 +29,7 @@ use crate::state::AppState;
 pub const PORTABLE_TARGET: &str = "windows-x86_64-portable";
 /// Where the release notes live (the top bar's update dialog links here).
 pub const RELEASES_URL: &str = "https://github.com/LegendNed/Vido/releases";
-/// How often to check while Vido runs (also once shortly after start).
+/// Delay before the first check after start (later ones: `app.updateCheckHours`).
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(15);
 /// Suffix of files a portable update replaced (deleted on the next start).
 const OLD_SUFFIX: &str = ".vido-old";

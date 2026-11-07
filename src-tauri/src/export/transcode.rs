@@ -352,7 +352,6 @@ fn run_inner(
     let out_dur = plan.output_duration();
     let vtb = v.time_base;
 
-    // Seek the video stream to the keyframe at/before the effective start.
     unsafe {
         let ts = (e_abs / av::q2d(vtb)).round() as i64;
         if sys::avformat_seek_file(
@@ -372,7 +371,6 @@ fn run_inner(
     let mut parts: Vec<String> = Vec::new();
     let mut any_filter = false;
 
-    // ---- Video encoder + decoder
     let mut vdec = None;
     let mut venc = None;
     let mut vsrc = 0;
@@ -444,7 +442,6 @@ fn run_inner(
         any_filter = true;
     }
 
-    // ---- Audio
     // Demux stream → (decoder, graph source) for decoded tracks.
     let mut adecs: HashMap<usize, (CodecCtx, usize)> = HashMap::new();
     // Demux stream → output stream for copied tracks.
@@ -542,7 +539,6 @@ fn run_inner(
         None
     };
 
-    // ---- Muxer
     let mut mux = Muxer::create(tmp, plan.container.ffmpeg_format())?;
     let vparams = match &venc {
         Some(e) => e.params()?,
@@ -598,7 +594,6 @@ fn run_inner(
         progress,
     };
 
-    // ---- Demux loop
     let mut pkt = Packet::new();
     let mut video_base: Option<i64> = None;
     let mut video_done = false;

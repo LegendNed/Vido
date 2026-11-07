@@ -587,7 +587,6 @@ fn run(
         last_idx = idx;
     }
 
-    // Drain the encoder so the newest frames reach the buffer.
     r.encoder.flush(&mut push)?;
     Ok(())
 }

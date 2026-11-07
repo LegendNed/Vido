@@ -2,8 +2,7 @@
 
 export type Navigate = { 
 /**
- * Main-window page: `overview`, `clips`, `settings`, or a Settings page (`video`, `audio`,
- * `hotkeys`, `overlay`, `saving`, `export`, `general`, `advanced`). The old ids `recording`
- * and `capture` open Video.
+ * Main-window page: `overview`, `clips`, `storage`, `settings`, or a Settings group
+ * (`video`, `audio`, `hotkeys`, `overlay`, `saving`, `export`, `general`, `advanced`).
  */
 page: string, };

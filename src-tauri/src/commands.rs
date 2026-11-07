@@ -1,4 +1,5 @@
-//! Tauri commands: the complete IPC surface used by the frontend.
+//! Tauri commands: everything the frontend calls besides Tauri's own window
+//! controls. [`handler`] lists them all (a few live in other modules).
 //!
 //! Every command validates its input in Rust (paths, ranges, enums) and runs
 //! blocking work on a worker thread so the UI stays responsive.

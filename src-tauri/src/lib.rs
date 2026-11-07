@@ -202,7 +202,6 @@ fn setup(
         ui::show_main(&handle, None);
     }
 
-    // Probe encoders off the UI thread, then start buffering.
     std::thread::Builder::new()
         .name("vido-startup".into())
         .spawn(move || {

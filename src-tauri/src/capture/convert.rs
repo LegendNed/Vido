@@ -398,7 +398,6 @@ impl Readback {
             let (w, h) = (self.width as usize, self.height as usize);
             let f = frame.as_mut_ptr();
             let fmt = (*f).format;
-            // Y plane
             for row in 0..h {
                 std::ptr::copy_nonoverlapping(
                     base.add(row * pitch),
@@ -416,7 +415,6 @@ impl Readback {
                     );
                 }
             } else {
-                // YUV420P: de-interleave UV.
                 for row in 0..h / 2 {
                     let src = uv.add(row * pitch);
                     let du = (*f).data[1].add(row * (*f).linesize[1] as usize);

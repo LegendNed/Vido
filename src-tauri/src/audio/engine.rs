@@ -149,7 +149,6 @@ impl AudioEngine {
             }
         }
 
-        // Capture threads.
         let mut sources = Vec::new();
         let mut receivers = Vec::new();
         let mut source_threads = Vec::new();
@@ -364,7 +363,6 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
             std::thread::sleep(Duration::from_millis(10));
         }
 
-        // Place captured packets on the media timeline.
         for (i, rx) in c.receivers.iter().enumerate() {
             while let Ok(chunk) = rx.try_recv() {
                 let Some(media) = c.clock.media_hns(chunk.qpc_hns) else {
@@ -442,7 +440,6 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
         }
     }
 
-    // Flush encoders.
     let mut stream = c.first_stream;
     if let Some(enc) = c.mix_enc.as_mut() {
         let tb = enc.time_base();

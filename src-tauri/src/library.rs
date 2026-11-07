@@ -71,7 +71,6 @@ impl Favorites {
         }
     }
 
-    /// A clip was deleted.
     pub fn removed(&self, path: &Path) {
         if self
             .set

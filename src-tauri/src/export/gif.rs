@@ -157,7 +157,6 @@ pub fn run(
     decode_into(&mut dec, None, &mut graph, src, shape)?;
     graph.push(src, None)?;
 
-    // Palette-mapped frames → GIF packets.
     let total = (out_dur * f64::from(fps.0) / f64::from(fps.1.max(1))).max(1.0);
     let sink_tb = graph.sink_time_base(sink);
     let mut f = Frame::new();

@@ -76,7 +76,7 @@ fn sidebar_mode_is_lowercase_and_optional() {
 
 #[test]
 fn hud_settings_from_older_files() {
-    // nabled was renamed to overlay; the clip popup is on for everyone.
+    // `enabled` was renamed to `overlay`; the clip popup is on for everyone.
     let load = |json: &str| {
         let s: Settings = serde_json::from_str(json).unwrap();
         let (s, notes) = s.repaired();

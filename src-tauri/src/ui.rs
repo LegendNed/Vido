@@ -268,7 +268,6 @@ fn exclude_from_capture(w: &WebviewWindow) {
     }
 }
 
-/// Shows/hides/repositions the HUD according to settings (drawn natively, see `hud`).
 /// Full-screen transparent overlay on one display for dragging a capture region.
 pub fn open_region_picker(app: &AppHandle, display: &DisplayInfo) {
     if let Some(w) = app.get_webview_window(REGION) {

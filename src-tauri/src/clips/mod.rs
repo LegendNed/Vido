@@ -262,8 +262,6 @@ impl ClipLibrary {
     }
 }
 
-/// Resolves a frontend-supplied clip path, requiring it to be an existing media
-/// file inside `root` (the clips folder). Prevents deleting arbitrary files.
 /// Entries of the clips folder and of its game folders (one level deep).
 fn clip_folder_entries(dir: &Path) -> Vec<std::fs::DirEntry> {
     let Ok(rd) = std::fs::read_dir(dir) else {
@@ -285,6 +283,8 @@ fn clip_folder_entries(dir: &Path) -> Vec<std::fs::DirEntry> {
     entries
 }
 
+/// Resolves a frontend-supplied clip path, requiring it to be an existing media
+/// file inside `root` (the clips folder). Prevents deleting arbitrary files.
 pub fn ensure_in_dir(path: &str, root: &Path) -> AppResult<PathBuf> {
     let p = PathBuf::from(path);
     if !p.is_absolute() || !is_media_file(&p) {

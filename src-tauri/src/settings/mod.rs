@@ -422,8 +422,8 @@ pub struct HudSettings {
     /// Briefly show "Clip saved", recording and error messages in the overlay's
     /// position, even while the permanent overlay is off.
     pub clip_popup: bool,
-    // overlay was called nabled in older settings files. Only read, never written;
-    // Settings::repaired moves it to overlay.
+    // `overlay` was called `enabled` in older settings files. Only read, never written;
+    // `Settings::repaired` moves it to `overlay`.
     #[serde(skip_serializing)]
     #[ts(skip)]
     enabled: Option<bool>,
@@ -594,7 +594,8 @@ pub struct PostSaveActions {
 pub struct SavingSettings {
     /// `null` = `Videos\Vido`.
     pub output_dir: Option<String>,
-    /// Tokens: `limits().saving.filename_tokens` (`{date}`, `{game}`, ...).
+    /// Tokens: `{date}`, `{time}`, `{game}`, `{source}`, `{duration}`
+    /// (`limits().saving.filename_tokens`).
     pub filename_template: String,
     /// Container of instant saves (the re-encoded file uses `reencode.container`).
     pub container: Container,
@@ -607,7 +608,7 @@ pub struct SavingSettings {
     /// Clips of a detected game go into `<clips folder>\<game>`; others stay in
     /// the clips folder itself.
     pub game_folders: bool,
-    /// "Make it longer": saving again within [`EXTEND_WINDOW_SECS`] of a save
+    /// "Make it longer": saving again within `saving.extendWindowSecs` (limits.json) of a save
     /// replaces that clip with one from its start to now.
     pub extend_on_resave: bool,
     pub post_save: PostSaveActions,

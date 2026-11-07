@@ -1,4 +1,5 @@
-//! Logging: `tracing` to a size-rotated file (5 x 5 MB) plus stderr in debug builds.
+//! Logging: `tracing` to a size-rotated file (count and size from limits.json),
+//! plus stderr in debug builds.
 //! The level can be changed at runtime from settings.
 
 use std::path::Path;
@@ -29,7 +30,7 @@ fn filter_for(level: LogLevel) -> EnvFilter {
         LogLevel::Debug => "debug",
         LogLevel::Trace => "trace",
     };
-    // Keep noisy dependencies quiet unless explicitly tracing.
+    // Dependencies stay at warn at every level: they are too noisy.
     EnvFilter::new(format!(
         "{lvl},tao=warn,wry=warn,tauri=warn,tracing=warn,hyper=warn,hyper_util=warn,\
          reqwest=warn,h2=warn,rustls=warn,tauri_plugin_updater=info,vido_lib={lvl}"

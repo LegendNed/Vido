@@ -293,7 +293,6 @@ impl ReplayBuffer {
         }
         let is_video = epoch.streams[stream].kind == StreamKind::Video;
 
-        // Live taps (manual recording) get every packet.
         if !g.taps.is_empty() {
             let tp = OwnedPacket {
                 stream: pkt.stream,
@@ -312,7 +311,6 @@ impl ReplayBuffer {
             *e = (*e).max(end);
         }
 
-        // Start a new segment at a video keyframe once the current one is long enough.
         let rollover = is_video
             && pkt.key
             && g.open
@@ -531,7 +529,6 @@ impl Snapshot {
     ) -> AppResult<Self> {
         let empty = || AppError::new(ErrorCode::BufferEmpty, "the buffer has no video yet");
         let desired_start = end_us - duration_us.max(0);
-        // Latest keyframe at/before the desired start, else the earliest keyframe.
         let start_us = select_start_keyframe(
             segments.iter().flat_map(|s| s.keyframes.iter().copied()),
             desired_start,

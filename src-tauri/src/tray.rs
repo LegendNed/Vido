@@ -41,14 +41,12 @@ pub fn icon(state: BufferState, recording: bool) -> Image<'static> {
         for x in 0..S {
             let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
             let i = (y * S + x) * 4;
-            // Rounded square background (radius 7).
             let r = 7.0;
             let dx = (fx - fx.clamp(r, S as f32 - r)).abs();
             let dy = (fy - fy.clamp(r, S as f32 - r)).abs();
             let corner = (dx * dx + dy * dy).sqrt();
             let bg_alpha = (r + 0.5 - corner).clamp(0.0, 1.0);
             let mut rgba = [28.0, 31.0, 38.0, 255.0 * bg_alpha];
-            // Dot.
             let d = ((fx - 16.0).powi(2) + (fy - 16.0).powi(2)).sqrt();
             let dot = (8.5 - d).clamp(0.0, 1.0);
             if dot > 0.0 {

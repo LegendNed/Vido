@@ -10,7 +10,8 @@ export type SavingSettings = {
  */
 outputDir: string | null, 
 /**
- * Tokens: `limits().saving.filename_tokens` (`{date}`, `{game}`, ...).
+ * Tokens: `{date}`, `{time}`, `{game}`, `{source}`, `{duration}`
+ * (`limits().saving.filename_tokens`).
  */
 filenameTemplate: string, 
 /**
@@ -32,7 +33,7 @@ reencodeDonePopup: boolean,
  */
 gameFolders: boolean, 
 /**
- * "Make it longer": saving again within [`EXTEND_WINDOW_SECS`] of a save
+ * "Make it longer": saving again within `saving.extendWindowSecs` (limits.json) of a save
  * replaces that clip with one from its start to now.
  */
 extendOnResave: boolean, postSave: PostSaveActions, };

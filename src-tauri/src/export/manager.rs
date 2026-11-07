@@ -189,7 +189,6 @@ fn run_job(job: Job, caps: &CapabilityCache, sink: &EventSink) {
         );
         match transcode::run(&plan, caps_now.as_ref(), &cancel, &mut progress) {
             Ok(stats) => {
-                // Target size: retry with a corrected bitrate if we overshot.
                 if let (
                     Some(target),
                     VideoPlan::Encode {

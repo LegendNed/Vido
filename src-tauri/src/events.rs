@@ -85,9 +85,8 @@ pub struct EditorOpen {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Navigate {
-    /// Main-window page: `overview`, `clips`, `settings`, or a Settings page (`video`, `audio`,
-    /// `hotkeys`, `overlay`, `saving`, `export`, `general`, `advanced`). The old ids `recording`
-    /// and `capture` open Video.
+    /// Main-window page: `overview`, `clips`, `storage`, `settings`, or a Settings group
+    /// (`video`, `audio`, `hotkeys`, `overlay`, `saving`, `export`, `general`, `advanced`).
     pub page: String,
 }
 
@@ -97,7 +96,7 @@ pub fn emit<T: Serialize + Clone>(app: &AppHandle, name: &str, payload: T) {
     }
 }
 
-/// Pops up a short message in the overlay's position (if the clip popup is on).
+/// Logs a capture problem and sends it to the window (`CAPTURE_ISSUE`).
 pub fn issue(app: &AppHandle, issue: CaptureIssue) {
     match issue.severity {
         Severity::Error => tracing::warn!("capture issue [{}]: {}", issue.kind, issue.message),

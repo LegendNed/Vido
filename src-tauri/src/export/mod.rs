@@ -98,14 +98,13 @@ pub struct ExportRequest {
     pub container: Container,
     /// Copy video packets instead of re-encoding when possible.
     pub stream_copy: bool,
-    /// Animated GIF instead of a video: no sound, 15 fps, long side 480 px, at
-    /// most the GIF length limit (`container` and the encode options are ignored).
+    /// Animated GIF instead of a video: no sound, at most 15 fps, 480 px on the long
+    /// side and the GIF length limit (`container` and the encode options are ignored).
     #[serde(default)]
     pub gif: bool,
 }
 
 impl ExportRequest {
-    /// File extension of the output.
     pub fn extension(&self) -> &'static str {
         if self.gif {
             "gif"
@@ -521,7 +520,6 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         )?;
     }
 
-    // Video: copy or encode.
     let keyframe = probe::keyframe_at_or_before(keyframes, req.trim_start);
     let blocker = video_copy_blocker(req, info, keyframe);
     let copy_video = req.stream_copy && blocker.is_none();
@@ -633,7 +631,6 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         }
     };
 
-    // Audio outputs.
     let tracks: Vec<&ExportAudioTrack> = req.audio_tracks.iter().filter(|t| t.include).collect();
     let title_of = |i: u32| info.audio[i as usize].1.title.clone();
     let codec_of = |i: u32| info.audio[i as usize].1.codec.clone();
@@ -679,7 +676,6 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         }
     }
 
-    // Container compatibility of what we will actually write.
     let out_video_codec = match &video {
         VideoPlan::Copy => v.codec_name.clone(),
         VideoPlan::Encode { codec, .. } => codec.ffmpeg_name().to_string(),

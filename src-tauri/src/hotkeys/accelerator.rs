@@ -48,7 +48,7 @@ pub struct Accelerator {
     pub alt: bool,
     pub shift: bool,
     pub win: bool,
-    /// Canonical key name (see [`KEY_TABLE`]).
+    /// Canonical key name, e.g. `A`, `F6` or `Numpad1`.
     pub key: String,
     plugin_key: String,
 }
@@ -111,18 +111,15 @@ const NAMED_KEYS: &[(&str, &[&str], &str)] = &[
 fn resolve_key(token: &str) -> Option<(String, String)> {
     let t = token.trim();
     let lower = t.to_ascii_lowercase();
-    // Letters: "a" / "KeyA"
     let letter = lower.strip_prefix("key").unwrap_or(&lower);
     if letter.len() == 1 && letter.as_bytes()[0].is_ascii_lowercase() {
         let up = letter.to_ascii_uppercase();
         return Some((up.clone(), format!("Key{up}")));
     }
-    // Digits: "1" / "Digit1"
     let digit = lower.strip_prefix("digit").unwrap_or(&lower);
     if digit.len() == 1 && digit.as_bytes()[0].is_ascii_digit() {
         return Some((digit.to_string(), format!("Digit{digit}")));
     }
-    // Numpad digits
     if let Some(n) = lower
         .strip_prefix("numpad")
         .or_else(|| lower.strip_prefix("num"))
@@ -131,7 +128,6 @@ fn resolve_key(token: &str) -> Option<(String, String)> {
             return Some((format!("Numpad{n}"), format!("Numpad{n}")));
         }
     }
-    // Function keys F1–F24
     if let Some(n) = lower.strip_prefix('f') {
         if let Ok(n) = n.parse::<u8>() {
             if (1..=24).contains(&n) {
@@ -156,7 +152,7 @@ impl Accelerator {
         }
         let (mut ctrl, mut alt, mut shift, mut win) = (false, false, false, false);
         let mut key: Option<(String, String)> = None;
-        // Split on '+' but allow a literal '+' key at the end is not supported; use NumpadAdd.
+        // A literal '+' key cannot be written this way; use NumpadAdd.
         for raw in s.split('+') {
             let tok = raw.trim();
             if tok.is_empty() {

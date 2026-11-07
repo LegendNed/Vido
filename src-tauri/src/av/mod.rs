@@ -166,7 +166,6 @@ impl Packet {
         Self(p)
     }
 
-    /// Creates a packet holding a copy of `data`.
     pub fn from_data(data: &[u8]) -> AppResult<Self> {
         let pkt = Self::new();
         // SAFETY: av_new_packet allocates `len` bytes (+padding) which we fill.
@@ -316,7 +315,6 @@ impl Frame {
         unsafe { (*self.0).nb_samples.max(0) as usize }
     }
 
-    /// Allocates a video buffer of the given format/size.
     pub fn alloc_video(&mut self, fmt: sys::AVPixelFormat, w: u32, h: u32) -> AppResult<()> {
         unsafe {
             (*self.0).format = fmt as c_int;
@@ -331,7 +329,6 @@ impl Frame {
         Ok(())
     }
 
-    /// Allocates an audio buffer (planar or packed according to `fmt`).
     pub fn alloc_audio(
         &mut self,
         fmt: sys::AVSampleFormat,

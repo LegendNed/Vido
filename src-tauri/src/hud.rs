@@ -168,7 +168,7 @@ pub fn set_status(s: &BufferStatus) {
     }
 }
 
-/// What a popup is about (its accent colour).
+/// What a popup is about: sets the colour of the dot on its tile (and an error's border).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToastKind {
     Saved,
@@ -522,7 +522,6 @@ unsafe fn paint(view: &View, pal: Palette, s: f64, out: impl FnOnce(HDC, i32, i3
     let title_font = font(TITLE_PX * s, 600);
     let sub_font = font(SUB_PX * s, 400);
 
-    // Layout.
     let (w, h, radius, popup) = match &view {
         View::Popup {
             title, subtitle, ..
@@ -586,7 +585,7 @@ unsafe fn paint(view: &View, pal: Palette, s: f64, out: impl FnOnce(HDC, i32, i3
         View::Dot(c) => (false, *c),
     };
     let (tx, ty, ts) = (tile.0, tile.1, tile.2);
-    // The Vido mark: a play triangle with the red dot at the top right.
+    // The Vido mark: a play triangle with a dot at the top right (colour by toast kind).
     let tri = [
         (tx + ts * 0.37, ty + ts * 0.29),
         (tx + ts * 0.70, ty + ts * 0.50),

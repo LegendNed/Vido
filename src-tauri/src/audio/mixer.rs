@@ -53,15 +53,12 @@ impl SourceTimeline {
         let expected = self.end();
         let delta = pos - expected;
         if delta.abs() <= self.tolerance {
-            // Contiguous within jitter: keep the stream continuous.
             self.buf.extend(samples);
         } else if delta > 0 {
-            // Gap: silence in between.
             self.buf
                 .extend(std::iter::repeat_n(0.0, delta as usize * CHANNELS));
             self.buf.extend(samples);
         } else {
-            // Overlap: drop what we already have.
             let skip = (-delta).min(n) as usize;
             self.buf.extend(&samples[skip * CHANNELS..]);
         }
@@ -72,7 +69,6 @@ impl SourceTimeline {
     pub fn take(&mut self, from: i64, out: &mut [f32]) {
         let n = (out.len() / CHANNELS) as i64;
         out.fill(0.0);
-        // Discard anything older than `from`.
         if self.start < from {
             let drop = (from - self.start).min(self.frames());
             self.buf.drain(..drop as usize * CHANNELS);
@@ -81,7 +77,6 @@ impl SourceTimeline {
                 self.start = self.start.max(from);
             }
         }
-        // Copy the overlapping part.
         let offset = (self.start - from).max(0);
         if offset < n {
             let avail = self.frames().min(n - offset);

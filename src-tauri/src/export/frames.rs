@@ -22,7 +22,6 @@ fn decode_frame_at(path: &Path, t: f64) -> AppResult<(Frame, sys::AVRational, sy
     let target = t + info.start_time;
     let ts = (target / av::q2d(tb)).floor() as i64;
     unsafe {
-        // Seek this stream to the keyframe at/before t.
         let r = sys::avformat_seek_file(
             dmx.as_mut_ptr(),
             v.index as i32,

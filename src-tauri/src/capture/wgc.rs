@@ -168,7 +168,6 @@ impl FrameSource for WgcSource {
                 "the captured display was disconnected".into()
             }));
         }
-        // Drain to the newest frame.
         let mut newest = None;
         while let Ok(f) = self.pool.TryGetNextFrame() {
             if let Some(old) = newest.replace(f) {

@@ -74,7 +74,8 @@ impl Drop for HwDevice {
     }
 }
 
-/// A pool of D3D11 textures (one texture array) usable as encoder input.
+/// A pool of D3D11 textures usable as encoder input. `pool_size` 0 = separate
+/// textures made on demand; a fixed size makes one texture array.
 pub struct HwFrames(*mut sys::AVBufferRef);
 // SAFETY: refcounted FFmpeg buffer.
 unsafe impl Send for HwFrames {}

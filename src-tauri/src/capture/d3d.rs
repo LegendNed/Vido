@@ -178,7 +178,6 @@ pub fn texture_desc(tex: &ID3D11Texture2D) -> D3D11_TEXTURE2D_DESC {
     d
 }
 
-/// Lists hardware adapter names (for diagnostics / encoder capabilities).
 /// Identifies the installed GPUs and their driver versions (changes when either
 /// does), without creating a device. Used to know when encoder probes are stale.
 pub fn adapter_fingerprint() -> String {
