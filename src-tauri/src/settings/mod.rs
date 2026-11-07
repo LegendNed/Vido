@@ -1166,7 +1166,7 @@ impl AudioSettings {
             check(
                 !t.name.trim().is_empty() && t.name.chars().count() <= l.track_name_chars,
                 &f("name"),
-                "name must be 1–64 characters",
+                format!("name must be 1–{} characters", l.track_name_chars),
             )?;
             if let Some(d) = &t.device_id {
                 check(

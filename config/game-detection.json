@@ -6,6 +6,8 @@
   ],
   "notGames": ["robloxstudiobeta.exe"],
   "launchers": ["ea app", "ea desktop", "origin", "ubisoft connect", "uplay"],
+  "storeKeyPrefixes": ["Uplay Install "],
+  "storePublishers": ["electronic arts"],
   "genericTitles": ["game", "unrealwindow", "unity", "direct3d", "opengl", "vulkan"],
   "genericProducts": [
     "openjdk",

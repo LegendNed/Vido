@@ -32,6 +32,10 @@ struct Rules {
     not_games: Vec<String>,
     /// Launchers in the installed-programs list (not games themselves).
     launchers: Vec<String>,
+    /// Installed-programs keys that mark a store game (Ubisoft Connect).
+    store_key_prefixes: Vec<String>,
+    /// Publishers (lowercase parts) whose installed programs are games (EA app).
+    store_publishers: Vec<String>,
     /// Window titles that name an engine or API, not the game.
     generic_titles: Vec<String>,
     /// Product names (parts) that belong to an engine or runtime.
@@ -473,14 +477,17 @@ fn registry_games() -> Vec<(PathBuf, String)> {
 
 /// An installed-programs entry that is an EA app or Ubisoft Connect game.
 fn is_store_game(key: &str, name: &str, publisher: &str) -> bool {
-    let launcher = rules()
-        .launchers
-        .iter()
-        .any(|l| name.eq_ignore_ascii_case(l));
-    if launcher || name.is_empty() {
+    let r = rules();
+    if name.is_empty() || r.launchers.iter().any(|l| name.eq_ignore_ascii_case(l)) {
         return false;
     }
-    key.starts_with("Uplay Install ") || publisher.to_lowercase().contains("electronic arts")
+    let publisher = publisher.to_lowercase();
+    r.store_key_prefixes
+        .iter()
+        .any(|p| key.starts_with(p.as_str()))
+        || r.store_publishers
+            .iter()
+            .any(|p| publisher.contains(p.as_str()))
 }
 
 /// Whether a game is running: one is in the foreground, or the last one seen
@@ -733,6 +740,7 @@ mod tests {
             &r.generic_titles,
             &r.generic_products,
             &r.generic_folders,
+            &r.store_publishers,
         ];
         for s in lists.into_iter().flatten() {
             assert_eq!(*s, s.to_lowercase(), "{s} must be lowercase");
