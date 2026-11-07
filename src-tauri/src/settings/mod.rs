@@ -886,6 +886,46 @@ fn check(cond: bool, field: &str, msg: impl Into<String>) -> AppResult<()> {
     }
 }
 
+/// The numbers every export is encoded with: export defaults, re-encode on
+/// save and editor exports alike.
+pub struct EncodeNumbers {
+    pub quality: u32,
+    pub bitrate_kbps: u32,
+    pub max_bitrate_kbps: u32,
+    pub target_size_mb: f64,
+    pub audio_bitrate_kbps: u32,
+    pub fps: u32,
+}
+
+/// Checks [`EncodeNumbers`] against `limits.json`; `field` names each field
+/// for the error (e.g. `export.quality`).
+pub fn check_encode(n: &EncodeNumbers, field: impl Fn(&str) -> String) -> AppResult<()> {
+    let l = &limits().export;
+    l.quality.check(n.quality, &field("quality"))?;
+    l.bitrate_kbps
+        .check(n.bitrate_kbps, &field("bitrateKbps"))?;
+    if n.max_bitrate_kbps != 0 {
+        check(
+            n.max_bitrate_kbps >= n.bitrate_kbps && n.max_bitrate_kbps <= l.max_bitrate_kbps,
+            &field("maxBitrateKbps"),
+            format!(
+                "must be 0 (auto) or between the average bitrate and {} kbps",
+                l.max_bitrate_kbps
+            ),
+        )?;
+    }
+    check_finite(n.target_size_mb, &field("targetSizeMb"))?;
+    l.target_size_mb
+        .check(n.target_size_mb, &field("targetSizeMb"))?;
+    l.audio_bitrate_kbps
+        .check(n.audio_bitrate_kbps, &field("audioBitrateKbps"))?;
+    check(
+        limits().capture.fps.contains(&n.fps),
+        &field("fps"),
+        format!("must be one of {} (0 = source)", fps_list()),
+    )
+}
+
 fn check_finite(v: f64, field: &str) -> AppResult<()> {
     check(v.is_finite(), field, "must be a finite number")
 }
@@ -1368,26 +1408,16 @@ impl ExportDefaults {
     /// Validates with error fields under `prefix` (`export`, `saving.reencode`).
     pub fn validate_at(&self, prefix: &str) -> AppResult<()> {
         let f = |name: &str| format!("{prefix}.{name}");
-        let l = &limits().export;
-        l.quality.check(self.quality, &f("quality"))?;
-        l.bitrate_kbps.check(self.bitrate_kbps, &f("bitrateKbps"))?;
-        if self.max_bitrate_kbps != 0 {
-            check(
-                self.max_bitrate_kbps >= self.bitrate_kbps
-                    && self.max_bitrate_kbps <= l.max_bitrate_kbps,
-                &f("maxBitrateKbps"),
-                "peak bitrate must be at least the average bitrate",
-            )?;
-        }
-        check_finite(self.target_size_mb, &f("targetSizeMb"))?;
-        l.target_size_mb
-            .check(self.target_size_mb, &f("targetSizeMb"))?;
-        l.audio_bitrate_kbps
-            .check(self.audio_bitrate_kbps, &f("audioBitrateKbps"))?;
-        check(
-            limits().capture.fps.contains(&self.fps),
-            &f("fps"),
-            format!("must be one of {} (0 = source)", fps_list()),
+        check_encode(
+            &EncodeNumbers {
+                quality: self.quality,
+                bitrate_kbps: self.bitrate_kbps,
+                max_bitrate_kbps: self.max_bitrate_kbps,
+                target_size_mb: self.target_size_mb,
+                audio_bitrate_kbps: self.audio_bitrate_kbps,
+                fps: self.fps,
+            },
+            f,
         )?;
         check(
             self.container.supports(self.video_codec, self.audio_codec),

@@ -240,8 +240,8 @@ export function EncodeOptions<T extends EncodeValues>({
           >
             <NumberInput
               value={v.quality}
-              min={0}
-              max={51}
+              min={LIMITS.export.quality.min}
+              max={LIMITS.export.quality.max}
               onChange={(q) => {
                 patch({ quality: q });
               }}
@@ -253,8 +253,8 @@ export function EncodeOptions<T extends EncodeValues>({
             <Field label="Bitrate" error={err("bitrateKbps")}>
               <NumberInput
                 value={v.bitrateKbps}
-                min={100}
-                max={200000}
+                min={LIMITS.export.bitrateKbps.min}
+                max={LIMITS.export.bitrateKbps.max}
                 step={100}
                 suffix="kbps"
                 onChange={(k) => {
@@ -270,7 +270,7 @@ export function EncodeOptions<T extends EncodeValues>({
               <NumberInput
                 value={v.maxBitrateKbps}
                 min={0}
-                max={400000}
+                max={LIMITS.export.maxBitrateKbps}
                 step={100}
                 suffix="kbps"
                 onChange={(k) => {

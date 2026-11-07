@@ -456,21 +456,17 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         ),
     )?;
     l.speed.check(req.speed, "speed")?;
-    check(
-        limits().capture.fps.contains(&req.fps),
-        "fps",
-        "unsupported frame rate",
+    crate::settings::check_encode(
+        &crate::settings::EncodeNumbers {
+            quality: req.quality,
+            bitrate_kbps: req.bitrate_kbps,
+            max_bitrate_kbps: req.max_bitrate_kbps,
+            target_size_mb: req.target_size_mb,
+            audio_bitrate_kbps: req.audio_bitrate_kbps,
+            fps: req.fps,
+        },
+        str::to_owned,
     )?;
-    l.quality.check(req.quality, "quality")?;
-    l.bitrate_kbps.check(req.bitrate_kbps, "bitrateKbps")?;
-    check(
-        req.max_bitrate_kbps == 0 || req.max_bitrate_kbps >= req.bitrate_kbps,
-        "maxBitrateKbps",
-        "must be 0 (auto) or at least the average bitrate",
-    )?;
-    l.target_size_mb.check(req.target_size_mb, "targetSizeMb")?;
-    l.audio_bitrate_kbps
-        .check(req.audio_bitrate_kbps, "audioBitrateKbps")?;
     check(
         req.fade_in >= 0.0 && req.fade_out >= 0.0,
         "fadeIn",
@@ -513,11 +509,7 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
             format!("audio track {} does not exist", t.index + 1),
         )?;
         check(seen.insert(t.index), "audioTracks", "duplicate audio track")?;
-        check(
-            t.volume.is_finite() && (0.0..=2.0).contains(&t.volume),
-            "audioTracks",
-            "volume must be 0–200 %",
-        )?;
+        limits().audio.volume.check(t.volume, "audioTracks")?;
     }
 
     let keyframe = probe::keyframe_at_or_before(keyframes, req.trim_start);
