@@ -12,15 +12,7 @@ import {
 
 import { Icon } from "../../components/Icon";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import {
-  Badge,
-  Button,
-  Checkbox,
-  Segmented,
-  Slider,
-  Select,
-  Spinner,
-} from "../../components/controls";
+import { Badge, Button, Checkbox, Slider, Select, Spinner } from "../../components/controls";
 import { Button as UiButton } from "../../components/ui/button";
 import { Input } from "../../components/ui/misc";
 import { clamp, countOf, formatBytes, formatDate, formatDuration } from "../../lib/format";
@@ -30,7 +22,7 @@ import { useApp } from "../../stores/app";
 import {
   cancelShrink,
   runShrink,
-  SHRINK_LEVELS,
+  SHRINK_REPLACES,
   shrinkRun,
   shrinkSummary,
   type ShrinkLevel,
@@ -54,6 +46,7 @@ import { clipSrc, unloadVideo } from "../../lib/media";
 import { useClips } from "./useClips";
 import { useEditor } from "../editor/editorStore";
 import { clipFiles } from "../clipFiles/clipFiles";
+import { ShrinkLevelPicker } from "./ShrinkLevelPicker";
 
 /** `open`: a clip to show in the viewer right away (e.g. picked on the Overview page). */
 export function ClipsPage({ open }: { open?: string | null }) {
@@ -425,7 +418,8 @@ export function ClipsPage({ open }: { open?: string | null }) {
             setConfirmShrink(false);
             if (!exportDefaults) return;
             void runShrink(chosen, exportDefaults, shrinkLevel).then((r) => {
-              if (r)
+              if (!r) notify("info", "Already shrinking", "Wait for the current run to finish.");
+              else
                 notify(
                   "info",
                   r.cancelled ? "Shrinking stopped" : "Clips shrunk",
@@ -438,15 +432,8 @@ export function ClipsPage({ open }: { open?: string | null }) {
           }}
         >
           <div className="flex flex-col gap-2">
-            <Segmented<ShrinkLevel>
-              value={shrinkLevel}
-              options={SHRINK_LEVELS.map((l) => ({ value: l.value, label: l.label }))}
-              onChange={setShrinkLevel}
-            />
-            <span>
-              {SHRINK_LEVELS.find((l) => l.value === shrinkLevel)?.hint} Each clip is replaced; the
-              originals go to the Recycle Bin. Clips that wouldn't get much smaller are left alone.
-            </span>
+            <ShrinkLevelPicker value={shrinkLevel} onChange={setShrinkLevel} />
+            <span>{SHRINK_REPLACES} Clips that wouldn&apos;t get much smaller are left alone.</span>
           </div>
         </ConfirmDialog>
       )}

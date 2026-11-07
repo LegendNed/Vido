@@ -23,11 +23,14 @@ export const SHRINK_LEVELS: { value: ShrinkLevel; label: string; hint: string }[
   },
 ];
 
+/** What happens to the clips, for the confirmations. */
+export const SHRINK_REPLACES = "Each clip is replaced; the originals go to the Recycle Bin.";
+
 /** Clips already at or below this bitrate (kbps) are left alone. */
 const ALREADY_SMALL_KBPS: Record<ShrinkLevel, number> = { small: 5000, compatible: 8000 };
 
 /** Average bitrate of a clip in kbps. */
-export const clipKbps = (c: ClipInfo) =>
+const clipKbps = (c: ClipInfo) =>
   c.durationSec > 0 ? (c.sizeBytes * 8) / c.durationSec / 1000 : 0;
 
 /** Whether shrinking `c` at `level` is likely to save space. */
@@ -35,8 +38,10 @@ export const worthShrinking = (c: ClipInfo, level: ShrinkLevel) =>
   c.durationSec > 0 && clipKbps(c) > ALREADY_SMALL_KBPS[level];
 
 function encoding(defaults: ExportDefaults, level: ShrinkLevel): ExportDefaults {
+  // "Smallest" is the Small export preset (config/export-presets.json).
   const small = PRESETS.find((p) => p.id === "small");
-  const x = small ? small.apply({ ...defaults }) : { ...defaults };
+  if (!small) throw new Error('config/export-presets.json has no "small" preset');
+  const x = small.apply({ ...defaults });
   const base = { ...x, mixAudio: false };
   return level === "small" ? base : { ...base, videoCodec: "h264", quality: 26 };
 }

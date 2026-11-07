@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Icon } from "../../components/Icon";
-import { Badge, Button, Progress, Segmented, Select, Spinner } from "../../components/controls";
+import { Badge, Button, Progress, Select, Spinner } from "../../components/controls";
 import { countOf, formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo, type DiskSpace } from "../../lib/tauri/types";
@@ -13,12 +13,14 @@ import {
   cancelShrink,
   runShrink,
   shrinkRun,
-  SHRINK_LEVELS,
+  SHRINK_REPLACES,
+  shrinkSummary,
   worthShrinking,
   type ShrinkLevel,
 } from "../clips/shrink";
 import { useClips } from "../clips/useClips";
 import { clipFiles } from "../clipFiles/clipFiles";
+import { ShrinkLevelPicker } from "../clips/ShrinkLevelPicker";
 
 /** Rows in "Biggest clips". */
 const BIGGEST = 8;
@@ -272,15 +274,13 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
             </p>
             <div className="storage-shrink-row">
               <Select<number> value={age} options={AGES} onChange={setAge} disabled={running} />
-              <Segmented<ShrinkLevel>
+              <ShrinkLevelPicker
                 value={level}
-                options={SHRINK_LEVELS.map((l) => ({ value: l.value, label: l.label }))}
                 onChange={(v) => {
                   if (!running) setLevel(v);
                 }}
               />
             </div>
-            <p className="muted small">{SHRINK_LEVELS.find((l) => l.value === level)?.hint}</p>
             {run && (
               <div className="storage-run">
                 {running ? (
@@ -293,12 +293,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                 ) : (
                   <div className="small">
                     {run.cancelled ? "Stopped. " : "Done. "}
-                    {run.shrunk > 0
-                      ? `Freed ${formatBytes(run.saved)} from ${countOf(run.shrunk, "clip")}.`
-                      : "Nothing was shrunk."}
-                    {run.skipped > 0 &&
-                      ` ${run.skipped} wouldn't get much smaller and ${run.skipped === 1 ? "was" : "were"} left alone.`}
-                    {run.failed > 0 && ` ${run.failed} failed.`}
+                    {shrinkSummary(run)}
                   </div>
                 )}
               </div>
@@ -354,8 +349,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
             setConfirmShrink(false);
           }}
         >
-          Each clip is re-encoded and replaced; the originals go to the Recycle Bin. This can take a
-          while. You can keep using Vido meanwhile.
+          {SHRINK_REPLACES} This can take a while; you can keep using Vido meanwhile.
         </ConfirmDialog>
       )}
     </div>
