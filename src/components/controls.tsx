@@ -35,6 +35,7 @@ import {
 } from "./ui/select";
 import { Slider as UiSlider } from "./ui/slider";
 import { Switch } from "./ui/switch";
+import type { Option } from "../lib/options";
 
 export function Button({
   children,
@@ -179,11 +180,7 @@ export function Checkbox({
   );
 }
 
-export interface Option<T extends string | number> {
-  value: T;
-  label: string;
-  disabled?: boolean;
-}
+export type { Option } from "../lib/options";
 
 export function Select<T extends string | number>({
   value,

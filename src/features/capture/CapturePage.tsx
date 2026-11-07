@@ -17,11 +17,9 @@ import { formatBitrate } from "../../lib/format";
 import {
   codecOptions,
   encoderOptions,
-  BITRATE_OPTIONS,
-  ENCODER_SPEED_OPTIONS,
   FPS_OPTIONS,
   SCALE_OPTIONS,
-  STORAGE_OPTIONS,
+  type Option,
 } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import {
@@ -35,6 +33,25 @@ import { QualityCards } from "./QualityCards";
 import { applyPreset } from "./recordingPresets";
 import BUFFER_PRESETS from "../../../config/clip-lengths.json";
 import { LIMITS } from "../../lib/limits";
+import type { BufferStorage, EncoderSpeed } from "../../lib/tauri/types";
+
+const STORAGE_OPTIONS: Option<BufferStorage>[] = [
+  { value: "auto", label: "Auto" },
+  { value: "memory", label: "RAM" },
+  { value: "disk", label: "Disk" },
+];
+
+const ENCODER_SPEED_OPTIONS: Option<EncoderSpeed>[] = [
+  { value: "performance", label: "Performance" },
+  { value: "balanced", label: "Balanced" },
+  { value: "quality", label: "Quality" },
+];
+
+/** Buffer bitrate: "auto" follows the resolution (`quality: high`), numbers are kbps. */
+const BITRATE_OPTIONS: Option<"auto" | number>[] = [
+  { value: "auto", label: "Auto" },
+  ...[5, 8, 10, 15, 20, 25, 30, 40, 50, 60].map((m) => ({ value: m * 1000, label: `${m} Mbps` })),
+];
 
 /** Video source, quality and replay buffer: the video half of the Recording page. */
 export function CaptureSettings() {

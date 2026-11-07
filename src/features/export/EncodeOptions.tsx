@@ -7,12 +7,10 @@ import { clamp, formatBitrate, parseSizeMb } from "../../lib/format";
 import {
   AUDIO_CODEC_OPTIONS,
   codecOptions,
-  CONTAINER_OPTIONS,
   encoderOptions,
   FPS_OPTIONS,
-  PRESET_OPTIONS,
-  RATE_MODE_OPTIONS,
   SCALE_OPTIONS,
+  type Option,
 } from "../../lib/options";
 import type { VideoCodec } from "../../lib/tauri/types";
 import { useRememberedFlag } from "../../lib/useRememberedFlag";
@@ -20,6 +18,25 @@ import { useApp } from "../../stores/app";
 import { activePreset, presetsFor, type EncodeValues } from "./presets";
 import { LIMITS } from "../../lib/limits";
 import { containerFor, withContainer } from "./containers";
+import type { Container, QualityPreset, RateMode } from "../../lib/tauri/types";
+
+const CONTAINER_OPTIONS: Option<Container>[] = [
+  { value: "mp4", label: "MP4" },
+  { value: "mkv", label: "MKV" },
+  { value: "webm", label: "WebM" },
+];
+
+const PRESET_OPTIONS: Option<QualityPreset>[] = [
+  { value: "speed", label: "Fast" },
+  { value: "balanced", label: "Balanced" },
+  { value: "quality", label: "Best quality" },
+];
+
+const RATE_MODE_OPTIONS: Option<RateMode>[] = [
+  { value: "quality", label: "Quality" },
+  { value: "bitrate", label: "Bitrate" },
+  { value: "targetSize", label: "Target size" },
+];
 
 /** Stream-copy state of an editor export (from its estimate). */
 export interface CopyState {

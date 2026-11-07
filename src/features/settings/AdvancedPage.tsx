@@ -11,11 +11,20 @@ import {
   TextInput,
   Toggle,
 } from "../../components/controls";
-import { LOG_LEVELS } from "../../lib/options";
+import type { Option } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { LIMITS } from "../../lib/limits";
+import type { LogLevel } from "../../lib/tauri/types";
+
+const LOG_LEVELS: Option<LogLevel>[] = [
+  { value: "error", label: "Errors only" },
+  { value: "warn", label: "Warnings" },
+  { value: "info", label: "Info" },
+  { value: "debug", label: "Debug" },
+  { value: "trace", label: "Trace" },
+];
 
 /** Encoder internals, capture fallbacks, cache and logs, reset, about. */
 export function AdvancedPage() {

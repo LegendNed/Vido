@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../stores/app";
-import { OverlayTitleBar } from "../main/WindowControls";
+import { OverlayTitleBar } from "../../components/WindowControls";
 import { ClipLoader } from "./Editor";
 
 /** Grow-in duration (ms) when opened from the clip preview. */

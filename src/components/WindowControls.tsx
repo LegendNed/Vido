@@ -2,7 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { cn } from "../lib/utils";
 
 /**
  * Minimize / maximize / close for the undecorated main window, Windows-style:

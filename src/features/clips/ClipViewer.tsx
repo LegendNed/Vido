@@ -9,7 +9,7 @@ import { clamp, formatBytes, formatDate, formatDuration, formatTime } from "../.
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
-import { OverlayTitleBar } from "../main/WindowControls";
+import { OverlayTitleBar } from "../../components/WindowControls";
 import { clipGame } from "./clipView";
 import { clipSrc, dragOut, unloadVideo } from "./media";
 

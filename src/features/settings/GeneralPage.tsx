@@ -2,11 +2,18 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button, Field, Section, Segmented, Toggle } from "../../components/controls";
-import { SIDEBAR_OPTIONS } from "../../lib/options";
+import type { Option } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { LIMITS } from "../../lib/limits";
+import type { SidebarMode } from "../../lib/tauri/types";
+
+const SIDEBAR_OPTIONS: Option<SidebarMode>[] = [
+  { value: "full", label: "Full" },
+  { value: "small", label: "Icons only" },
+  { value: "none", label: "Hidden" },
+];
 
 /** Settings most people touch: appearance, the setup wizard, startup and tray, updates. */
 export function GeneralPage() {

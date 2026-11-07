@@ -12,7 +12,7 @@ import {
   Slider,
   Toggle,
 } from "../../components/controls";
-import { HUD_POSITIONS } from "../../lib/options";
+import type { Option } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import {
   errorMessage,
@@ -22,6 +22,15 @@ import {
   type SaveSound,
 } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+
+const HUD_POSITIONS: Option<HudPosition>[] = [
+  { value: "topLeft", label: "Top left" },
+  { value: "topCenter", label: "Top centre" },
+  { value: "topRight", label: "Top right" },
+  { value: "bottomLeft", label: "Bottom left" },
+  { value: "bottomCenter", label: "Bottom centre" },
+  { value: "bottomRight", label: "Bottom right" },
+];
 
 /** The six spots, row by row on the screen diagram (2 rows × 3 columns). */
 const SPOTS: readonly HudPosition[] = [

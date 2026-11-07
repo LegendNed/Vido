@@ -8,7 +8,7 @@ import { Separator } from "../../components/ui/misc";
 import { windowInit } from "../../lib/init";
 import { useEvent } from "../../lib/tauri/events";
 import { errorMessage } from "../../lib/tauri/types";
-import { useBackendSync } from "../../lib/useBackendSync";
+import { useBackendSync } from "./useBackendSync";
 import { useApp } from "../../stores/app";
 import { useDeviceSync } from "../audio/useDeviceSync";
 import { ClipsPage } from "../clips/ClipsPage";
@@ -22,7 +22,7 @@ import { StatusBar } from "../buffer/StatusBar";
 import { AppSidebar } from "./AppSidebar";
 import { pageTitle, resolve, type Destination, type PageId } from "./pages";
 import { UpdateDialog } from "../update/UpdateDialog";
-import { WindowControls } from "./WindowControls";
+import { WindowControls } from "../../components/WindowControls";
 
 export function MainWindow() {
   const init = useApp((s) => s.init);

@@ -1,7 +1,7 @@
-import { useApp } from "../stores/app";
-import { useEvent } from "./tauri/events";
+import { useEvent } from "../../lib/tauri/events";
+import { useApp } from "../../stores/app";
 
-/** Keeps the store in sync with backend events (used by the main and editor windows). */
+/** Keeps the store in sync with backend events. */
 export function useBackendSync() {
   const setStatus = useApp((s) => s.setStatus);
   const setSettings = useApp((s) => s.setSettingsFromBackend);
