@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Banner, Button, Segmented, Select } from "../../components/controls";
 import { formatBitrate, formatBytes, formatDuration, formatTime } from "../../lib/format";
@@ -61,17 +61,15 @@ export function ExportPanel({
   const [problem, setProblem] = useState<AppError | null>(null);
   const x = state.x;
 
-  // A custom output path has the old extension: back to the default name when
-  // the container changes (also through a preset).
-  const update = useCallback(
-    (fn: (o: ExportOpts) => ExportOpts) => {
-      setOpts((o) => {
-        const n = fn(o);
-        return n.container !== o.container && n.outputPath ? { ...n, outputPath: null } : n;
-      });
-    },
-    [setOpts],
-  );
+  const update = setOpts;
+  // A custom output path with another extension (the container changed, or GIF
+  // was switched on or off) goes back to the default name.
+  const ext = state.gif ? "gif" : x.container;
+  useEffect(() => {
+    if (x.outputPath && !x.outputPath.toLowerCase().endsWith(`.${ext}`)) {
+      setOpts((o) => ({ ...o, outputPath: null }));
+    }
+  }, [ext, x.outputPath, setOpts]);
 
   // Debounced estimate (Rust validates the whole request).
   const reqKey = JSON.stringify(buildRequest(path, state));
@@ -100,11 +98,13 @@ export function ExportPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the serialized request
   }, [reqKey]);
 
-  const stem = path.replace(/\.[^.\\/]+$/, "");
-  const ext = state.gif ? "gif" : x.container;
   const format = quickFormat(state);
   const browse = async () => {
-    const p = await commands.pickExportPath(`${stem}_edit.${ext}`, x.container, state.gif);
+    const p = await commands.pickExportPath(
+      estimate?.outputName ?? `${fileName(path)}.${ext}`,
+      x.container,
+      state.gif,
+    );
     if (p) setOpts((o) => ({ ...o, outputPath: p }));
   };
 
@@ -199,17 +199,15 @@ export function ExportPanel({
             {problem.field ? ` (${problem.field})` : ""}
           </Banner>
         )}
-        {estimate?.warnings
-          .filter((w) => !w.startsWith("Without re-encoding"))
-          .map((w) => (
-            <Banner key={w}>{w}</Banner>
-          ))}
+        {estimate?.warnings.map((w) => (
+          <Banner key={w}>{w}</Banner>
+        ))}
 
         <div className="export-dest">
           <div className="export-dest-text">
             <span className="muted small">Save writes</span>
             <span className="ellipsis" title={x.outputPath ?? undefined}>
-              {x.outputPath ? fileName(x.outputPath) : `${fileName(stem)}_edit.${ext}`}
+              {x.outputPath ? fileName(x.outputPath) : (estimate?.outputName ?? "")}
             </span>
             <span className="muted small ellipsis" title={x.outputPath ?? undefined}>
               {x.outputPath

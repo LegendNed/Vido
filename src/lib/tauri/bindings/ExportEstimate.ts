@@ -16,4 +16,8 @@ willCopyVideo: boolean, outputDuration: number, outputWidth: number, outputHeigh
 /**
  * Quality mode: size depends on content, so the estimate is approximate.
  */
-estimateIsRough: boolean, warnings: Array<string>, };
+estimateIsRough: boolean, warnings: Array<string>, 
+/**
+ * The file name Save writes next to the clip (`<name>_edit.<ext>`, made unique).
+ */
+outputName: string, };

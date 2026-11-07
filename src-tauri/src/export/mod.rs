@@ -138,6 +138,8 @@ pub struct ExportEstimate {
     /// Quality mode: size depends on content, so the estimate is approximate.
     pub estimate_is_rough: bool,
     pub warnings: Vec<String>,
+    /// The file name Save writes next to the clip (`<name>_edit.<ext>`, made unique).
+    pub output_name: String,
 }
 
 #[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
@@ -864,12 +866,6 @@ pub fn estimate(
             (*width, *height, kbps, true)
         }
     };
-    if (req.trim_start - p.effective_start).abs() > 0.01 {
-        warnings.push(format!(
-            "Without re-encoding the clip starts at the previous keyframe ({:.2} s)",
-            p.effective_start
-        ));
-    }
     if req.rate_mode == RateMode::TargetSize {
         if let VideoPlan::Encode { .. } = &p.video {
             if bitrate::bitrate_for_target_size(req.target_size_mb, out_dur, audio_kbps)
@@ -897,6 +893,10 @@ pub fn estimate(
         },
         estimate_is_rough: rough,
         warnings,
+        output_name: edit::edit_output_path(Path::new(&req.input_path), req.extension())
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
     })
 }
 

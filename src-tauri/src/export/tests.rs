@@ -290,7 +290,6 @@ fn estimate_reports_copy_and_size() {
     assert!(e.can_stream_copy);
     assert!(e.will_copy_video);
     assert_eq!(e.copy_start, 2.0);
-    assert!(!e.warnings.is_empty(), "keyframe snap warning");
     let mut r = req();
     r.stream_copy = false;
     r.rate_mode = RateMode::Bitrate;
