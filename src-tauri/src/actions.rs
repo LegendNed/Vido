@@ -135,7 +135,6 @@ fn replace_previous(state: &AppState, new: &Path) {
 }
 
 fn after_save(app: &AppHandle, state: &AppState, clip: &SavedClip) {
-    let settings = state.settings.get();
     let path = Path::new(&clip.path);
     if clip.extended {
         replace_previous(state, path);
@@ -150,7 +149,7 @@ fn after_save(app: &AppHandle, state: &AppState, clip: &SavedClip) {
     } else {
         "Clip saved"
     };
-    if path.starts_with(state.paths.staging_dir(&settings)) {
+    if clip.staged {
         // Re-encode-on-save: the clip is ready (sound, clipboard, ...) once the
         // re-encoded file is in the clips folder.
         hud::toast(

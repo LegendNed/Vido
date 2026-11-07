@@ -158,6 +158,10 @@ pub struct SavedClip {
     #[serde(skip)]
     #[ts(skip)]
     pub extended: bool,
+    /// Written to the staging folder for re-encode-on-save, not the clips folder.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub staged: bool,
 }
 
 /// The last save, for "Make it longer".
@@ -834,7 +838,8 @@ impl Engine {
             None => i64::from(settings.capture.buffer_seconds) * 1_000_000,
         };
         let snap = self.inner.buffer.snapshot(dur_us, end)?;
-        let dir = if settings.saving.save_mode == SaveMode::Reencode {
+        let staged = settings.saving.save_mode == SaveMode::Reencode;
+        let dir = if staged {
             self.inner.paths.staging_dir(&settings)
         } else {
             self.inner.paths.output_dir(&settings)
@@ -879,6 +884,7 @@ impl Engine {
             duration_sec: written.duration_sec,
             size_bytes: written.size_bytes,
             extended: extend_from.is_some(),
+            staged,
         })
     }
 

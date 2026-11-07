@@ -52,7 +52,7 @@ impl HotkeyManager {
                 error: None,
             };
             if let Some(accel) = accel {
-                match Accelerator::parse(accel).and_then(|a| a.to_shortcut()) {
+                match Accelerator::parse(accel).and_then(|a| to_shortcut(&a)) {
                     Ok(sc) => match gs.register(sc) {
                         Ok(()) => {
                             by_id.insert(sc.id(), action);
@@ -107,6 +107,12 @@ pub fn on_shortcut(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     }
 }
 
+fn to_shortcut(a: &Accelerator) -> Result<Shortcut, String> {
+    a.plugin_form()
+        .parse::<Shortcut>()
+        .map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,7 +121,7 @@ mod tests {
     fn default_bindings_convert_to_plugin_shortcuts() {
         for (_, accel) in HotkeySettings::default().bindings() {
             let a = Accelerator::parse(accel.unwrap()).unwrap();
-            a.to_shortcut().unwrap();
+            to_shortcut(&a).unwrap();
         }
     }
 }

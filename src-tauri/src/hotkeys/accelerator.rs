@@ -1,10 +1,7 @@
 //! Hotkey accelerators: parsing and validating "Ctrl+Shift+F6"-style strings
 //! (never trusted from the frontend), and the actions they can trigger.
 
-use std::str::FromStr;
-
 use serde::{Deserialize, Serialize};
-use tauri_plugin_global_shortcut::Shortcut;
 use ts_rs::TS;
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -221,7 +218,8 @@ impl Accelerator {
         parts.join("+")
     }
 
-    pub fn to_shortcut(&self) -> Result<Shortcut, String> {
+    /// The form the global-shortcut plugin parses, e.g. `Control+Shift+F6`.
+    pub fn plugin_form(&self) -> String {
         let mut parts = Vec::with_capacity(5);
         if self.ctrl {
             parts.push("Control");
@@ -236,7 +234,7 @@ impl Accelerator {
             parts.push("Super");
         }
         parts.push(&self.plugin_key);
-        Shortcut::from_str(&parts.join("+")).map_err(|e| e.to_string())
+        parts.join("+")
     }
 }
 
