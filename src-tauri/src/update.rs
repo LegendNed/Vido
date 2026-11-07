@@ -157,7 +157,8 @@ pub fn start_checks(app: &AppHandle) {
 }
 
 fn staging_dir(app: &AppHandle) -> PathBuf {
-    app.state::<AppState>().cache_dir().join("update")
+    let state = app.state::<AppState>();
+    state.paths.update_dir(&state.settings.get())
 }
 
 /// Downloads `update` (verified) into the cache, to install on the next start.

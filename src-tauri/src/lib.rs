@@ -255,14 +255,14 @@ fn setup(
         paths.clone(),
         settings.clone(),
     );
-    let clips = ClipLibrary::new(state::thumbs_dir(&paths));
+    let clips = ClipLibrary::new(paths.thumbs_dir());
     let exports = ExportManager::new(caps.clone(), export_events(handle.clone()));
-    let output_dir = Engine::output_dir(&settings, &paths);
+    let output_dir = paths.output_dir(&settings);
     let _ = std::fs::create_dir_all(&output_dir);
     let scope = app.asset_protocol_scope();
     let _ = scope.allow_directory(&output_dir, true);
-    let _ = scope.allow_directory(state::thumbs_dir(&paths), true);
-    let _ = scope.allow_directory(state::preview_dir(&paths), true);
+    let _ = scope.allow_directory(paths.thumbs_dir(), true);
+    let _ = scope.allow_directory(paths.preview_dir(), true);
 
     let favorites_file = paths.data_dir.join("library.json");
     app.manage(AppState {

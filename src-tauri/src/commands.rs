@@ -487,7 +487,7 @@ pub async fn get_waveform(
 pub async fn prepare_audio_preview(app: AppHandle, path: String) -> AppResult<Vec<Option<String>>> {
     let p = ensure_clip(&app, &path)?;
     blocking(move || {
-        let dir = crate::state::preview_dir(&app.state::<AppState>().paths);
+        let dir = app.state::<AppState>().paths.preview_dir();
         let files = export::preview::audio_tracks(&p, &dir)?;
         Ok(files
             .into_iter()

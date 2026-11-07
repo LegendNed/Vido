@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::{AppError, AppResult};
+use crate::settings::Settings;
 
 pub const APP_DIR_NAME: &str = "Vido";
 pub const PORTABLE_MARKER: &str = "portable";
@@ -63,6 +64,52 @@ impl AppPaths {
 
     pub fn settings_file(&self) -> PathBuf {
         self.data_dir.join("settings.json")
+    }
+
+    /// The clips folder: `saving.outputDir`, else `Videos\Vido`.
+    pub fn output_dir(&self, s: &Settings) -> PathBuf {
+        s.saving
+            .output_dir
+            .as_ref()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.default_output_dir.clone())
+    }
+
+    /// The cache root: `advanced.cacheDir`, else the default cache.
+    pub fn cache_dir(&self, s: &Settings) -> PathBuf {
+        s.advanced
+            .cache_dir
+            .as_ref()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.default_cache_dir.clone())
+    }
+
+    /// Disk buffer sessions (one folder per epoch).
+    pub fn buffer_dir(&self, s: &Settings) -> PathBuf {
+        self.cache_dir(s).join("buffer")
+    }
+
+    /// Where re-encode-on-save keeps the instant save until the re-encoded clip is
+    /// in the clips folder (so only that one shows up there).
+    pub fn staging_dir(&self, s: &Settings) -> PathBuf {
+        self.cache_dir(s).join("pending")
+    }
+
+    /// A downloaded update waiting to be installed.
+    pub fn update_dir(&self, s: &Settings) -> PathBuf {
+        self.cache_dir(s).join("update")
+    }
+
+    /// Clip thumbnails. Always in the default cache: the webview may load files only
+    /// from folders allowed at startup, and these are.
+    pub fn thumbs_dir(&self) -> PathBuf {
+        self.default_cache_dir.join("thumbs")
+    }
+
+    /// Per-track audio copies for the editor's live preview (`export::preview`);
+    /// in the default cache for the same reason as [`Self::thumbs_dir`].
+    pub fn preview_dir(&self) -> PathBuf {
+        self.default_cache_dir.join("preview")
     }
 }
 

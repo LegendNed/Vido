@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::engine::{Engine, SavedClip};
+use crate::engine::SavedClip;
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::events::{self, CaptureIssue, ToastKind};
 use crate::export::manager::{Finish, OnDone};
@@ -146,7 +146,7 @@ fn after_save(app: &AppHandle, state: &AppState, clip: &SavedClip) {
     } else {
         "Clip saved"
     };
-    if path.starts_with(Engine::staging_dir(&settings, &state.paths)) {
+    if path.starts_with(state.paths.staging_dir(&settings)) {
         // Re-encode-on-save: the clip is ready (sound, clipboard, ...) once the
         // re-encoded file is in the clips folder.
         events::toast(
@@ -327,7 +327,7 @@ fn keep_staged(app: &AppHandle, state: &AppState, staged: &Path, duration_sec: f
 /// A free `<staged name>.<ext>` in the clips folder, in the same game folder the
 /// clip was staged in.
 fn output_path_for(state: &AppState, staged: &Path, ext: &str) -> AppResult<PathBuf> {
-    let staging = Engine::staging_dir(&state.settings.get(), &state.paths);
+    let staging = state.paths.staging_dir(&state.settings.get());
     let sub = staged
         .parent()
         .and_then(|p| p.strip_prefix(&staging).ok())
@@ -367,7 +367,7 @@ fn move_to_output(state: &AppState, staged: &Path) -> AppResult<PathBuf> {
 /// real video files are moved, so a link planted in a shared cache folder can't
 /// make Vido move other files.
 pub fn recover_staged(state: &AppState) {
-    let dir = Engine::staging_dir(&state.settings.get(), &state.paths);
+    let dir = state.paths.staging_dir(&state.settings.get());
     if crate::util::is_link(&dir) {
         tracing::warn!("{} is a link: staged clips not recovered", dir.display());
         return;

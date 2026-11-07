@@ -1,5 +1,3 @@
-//! Application state managed by Tauri.
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -26,24 +24,10 @@ pub struct AppState {
 
 impl AppState {
     pub fn output_dir(&self) -> PathBuf {
-        Engine::output_dir(&self.settings.get(), &self.paths)
+        self.paths.output_dir(&self.settings.get())
     }
 
     pub fn cache_dir(&self) -> PathBuf {
-        self.settings
-            .get()
-            .advanced
-            .cache_dir
-            .map(PathBuf::from)
-            .unwrap_or_else(|| self.paths.default_cache_dir.clone())
+        self.paths.cache_dir(&self.settings.get())
     }
-}
-
-pub fn thumbs_dir(paths: &AppPaths) -> PathBuf {
-    paths.default_cache_dir.join("thumbs")
-}
-
-/// Per-track audio copies for the editor's live preview (`export::preview`).
-pub fn preview_dir(paths: &AppPaths) -> PathBuf {
-    paths.default_cache_dir.join("preview")
 }

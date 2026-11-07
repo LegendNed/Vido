@@ -384,8 +384,8 @@ impl Engine {
     pub fn low_disk(&self) -> Option<String> {
         let s = self.inner.state.lock().settings.clone();
         let dirs = [
-            Self::output_dir(&s, &self.inner.paths),
-            self.buffer_root(&s),
+            self.inner.paths.output_dir(&s),
+            self.inner.paths.buffer_dir(&s),
         ];
         dirs.iter().find_map(|d| {
             let (free, _) = crate::win::disk_space(d)?;
@@ -423,18 +423,9 @@ impl Engine {
         }
     }
 
-    fn buffer_root(&self, s: &Settings) -> PathBuf {
-        s.advanced
-            .cache_dir
-            .as_ref()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| self.inner.paths.default_cache_dir.clone())
-            .join("buffer")
-    }
-
     fn clean_stale_buffers(&self) {
         let s = self.inner.state.lock().settings.clone();
-        let root = self.buffer_root(&s);
+        let root = self.inner.paths.buffer_dir(&s);
         // A linked `buffer` folder could aim the deletes below at other folders.
         if crate::util::is_link(&root) {
             tracing::warn!("{} is a link: stale buffers not cleaned", root.display());
@@ -616,7 +607,7 @@ impl Engine {
 
         let total_kbps = info.bitrate_kbps + s.audio.bitrate_kbps * audio.streams.len() as u32;
         let estimated = estimate_buffer_bytes(s.capture.buffer_seconds, total_kbps);
-        let disk_root = self.buffer_root(s);
+        let disk_root = self.inner.paths.buffer_dir(s);
         // Footage is never written through a linked `buffer` folder.
         let disk_ok = !crate::util::is_link(&disk_root);
         if !disk_ok {
@@ -760,28 +751,9 @@ impl Engine {
     // Saving / recording
     // ------------------------------------------------------------------
 
-    pub fn output_dir(s: &Settings, paths: &AppPaths) -> PathBuf {
-        s.saving
-            .output_dir
-            .as_ref()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| paths.default_output_dir.clone())
-    }
-
-    /// Where re-encode-on-save keeps the instant save until the re-encoded clip
-    /// is in the clips folder (so only that one shows up there).
-    pub fn staging_dir(s: &Settings, paths: &AppPaths) -> PathBuf {
-        s.advanced
-            .cache_dir
-            .as_ref()
-            .map(PathBuf::from)
-            .unwrap_or_else(|| paths.default_cache_dir.clone())
-            .join("pending")
-    }
-
     /// Saves everything in the buffer: the last `capture.bufferSeconds` (from the keyframe
     /// at or before that point), or all of it if less is buffered. Blocks up to ~1 s.
-    /// With re-encode-on-save the file goes to [`Self::staging_dir`]. A clip of
+    /// With re-encode-on-save the file goes to [`AppPaths::staging_dir`]. A clip of
     /// `game` goes into that game's folder (when game folders are on).
     pub fn save_clip(&self, game: Option<&str>) -> AppResult<SavedClip> {
         let (settings, end_us, source) = {
@@ -821,9 +793,9 @@ impl Engine {
         };
         let snap = self.inner.buffer.snapshot(dur_us, end)?;
         let dir = if settings.saving.save_mode == SaveMode::Reencode {
-            Self::staging_dir(&settings, &self.inner.paths)
+            self.inner.paths.staging_dir(&settings)
         } else {
-            Self::output_dir(&settings, &self.inner.paths)
+            self.inner.paths.output_dir(&settings)
         };
         let dir = Self::game_dir(&settings, dir, game);
         std::fs::create_dir_all(&dir).map_err(|e| {
@@ -901,11 +873,7 @@ impl Engine {
             }
             st.settings.clone()
         };
-        let dir = Self::game_dir(
-            &settings,
-            Self::output_dir(&settings, &self.inner.paths),
-            game,
-        );
+        let dir = Self::game_dir(&settings, self.inner.paths.output_dir(&settings), game);
         std::fs::create_dir_all(&dir)?;
         let source = self.inner.state.lock().last_source_name.clone();
         let name = crate::util::render_filename(
