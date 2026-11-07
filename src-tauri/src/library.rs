@@ -21,20 +21,18 @@ pub struct Favorites {
     set: Mutex<BTreeMap<String, String>>,
 }
 
-fn key(p: &Path) -> String {
-    p.to_string_lossy().replace('/', "\\").to_lowercase()
-}
-
 impl Favorites {
     pub fn load(file: PathBuf) -> Self {
-        let stored: LibraryFile = std::fs::read_to_string(&file)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
+        let stored: LibraryFile = crate::util::read_json(&file)
+            .unwrap_or_else(|e| {
+                tracing::warn!("favorites: {e}");
+                None
+            })
             .unwrap_or_default();
         let set = stored
             .favorites
             .into_iter()
-            .map(|p| (key(Path::new(&p)), p))
+            .map(|p| (crate::util::path_key(Path::new(&p)), p))
             .collect();
         Self {
             file,
@@ -43,16 +41,19 @@ impl Favorites {
     }
 
     pub fn contains(&self, path: &Path) -> bool {
-        self.set.lock().contains_key(&key(path))
+        self.set.lock().contains_key(&crate::util::path_key(path))
     }
 
     pub fn set(&self, path: &Path, favorite: bool) {
         {
             let mut set = self.set.lock();
             if favorite {
-                set.insert(key(path), path.to_string_lossy().into_owned());
+                set.insert(
+                    crate::util::path_key(path),
+                    path.to_string_lossy().into_owned(),
+                );
             } else {
-                set.remove(&key(path));
+                set.remove(&crate::util::path_key(path));
             }
         }
         self.save();
@@ -60,7 +61,11 @@ impl Favorites {
 
     /// A favorite was renamed (or replaced by a file with another name).
     pub fn moved(&self, from: &Path, to: &Path) {
-        let was = self.set.lock().remove(&key(from)).is_some();
+        let was = self
+            .set
+            .lock()
+            .remove(&crate::util::path_key(from))
+            .is_some();
         if was {
             self.set(to, true);
         }
@@ -68,7 +73,12 @@ impl Favorites {
 
     /// A clip was deleted.
     pub fn removed(&self, path: &Path) {
-        if self.set.lock().remove(&key(path)).is_some() {
+        if self
+            .set
+            .lock()
+            .remove(&crate::util::path_key(path))
+            .is_some()
+        {
             self.save();
         }
     }
@@ -98,7 +108,7 @@ pub fn rename(path: &Path, name: &str) -> AppResult<PathBuf> {
         return Ok(target);
     }
     // Only a change of letter case is the same file on Windows.
-    let same_file = key(&target) == key(path);
+    let same_file = crate::util::path_key(&target) == crate::util::path_key(path);
     if target.exists() && !same_file {
         return Err(AppError::invalid(
             "name",

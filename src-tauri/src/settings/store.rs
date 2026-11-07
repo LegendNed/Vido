@@ -17,29 +17,15 @@ impl SettingsStore {
     /// is unreadable. Returns human-readable notes about anything that was repaired.
     pub fn load(path: PathBuf) -> (Self, Vec<String>) {
         let mut notes = Vec::new();
-        let settings = match std::fs::read_to_string(&path) {
-            Ok(text) => match serde_json::from_str::<Settings>(&text) {
-                Ok(s) => {
-                    let (s, mut n) = s.repaired();
-                    notes.append(&mut n);
-                    s
-                }
-                Err(e) => {
-                    let backup = path.with_extension(format!(
-                        "json.corrupt-{}",
-                        chrono::Local::now().format("%Y%m%d-%H%M%S")
-                    ));
-                    let _ = std::fs::copy(&path, &backup);
-                    notes.push(format!(
-                        "settings file was invalid ({e}); defaults restored, old file kept as {}",
-                        backup.display()
-                    ));
-                    Settings::for_this_pc()
-                }
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::for_this_pc(),
+        let settings = match crate::util::read_json::<Settings>(&path) {
+            Ok(Some(s)) => {
+                let (s, mut n) = s.repaired();
+                notes.append(&mut n);
+                s
+            }
+            Ok(None) => Settings::for_this_pc(),
             Err(e) => {
-                notes.push(format!("could not read settings ({e}); using defaults"));
+                notes.push(format!("{e}; using default settings"));
                 Settings::for_this_pc()
             }
         };

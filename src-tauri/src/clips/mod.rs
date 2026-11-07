@@ -14,9 +14,9 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::error::{AppError, AppResult, ErrorCode};
-use crate::export::edit::is_override_temp;
 use crate::export::{frames, probe};
 use crate::util::is_media_file;
+use crate::work_files::is_work_file;
 
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -84,7 +84,7 @@ impl ClipLibrary {
 
     fn thumb_path(&self, path: &Path, key: CacheKey) -> PathBuf {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        path.to_string_lossy().to_lowercase().hash(&mut h);
+        crate::util::path_key(path).hash(&mut h);
         key.hash(&mut h);
         self.thumbs_dir.join(format!("{:016x}.png", h.finish()))
     }
@@ -160,12 +160,7 @@ impl ClipLibrary {
         let mut missing = Vec::new();
         for entry in entries {
             let path = entry.path();
-            let name = entry.file_name().to_string_lossy().to_lowercase();
-            if !is_media_file(&path)
-                || name.ends_with(".partial")
-                || name.contains(".recording.")
-                || is_override_temp(&name)
-            {
+            if !is_media_file(&path) || is_work_file(&entry.file_name().to_string_lossy()) {
                 continue;
             }
             let Ok(meta) = entry.metadata() else { continue };
@@ -244,10 +239,7 @@ impl ClipLibrary {
         }
         clip_folder_entries(dir)
             .into_iter()
-            .filter(|e| {
-                let name = e.file_name().to_string_lossy().to_lowercase();
-                is_media_file(&e.path()) && !name.ends_with(".partial") && !is_override_temp(&name)
-            })
+            .filter(|e| is_media_file(&e.path()) && !is_work_file(&e.file_name().to_string_lossy()))
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .max_by_key(|(t, _)| *t)
             .map(|(_, p)| p)
@@ -313,7 +305,10 @@ pub fn ensure_media_file(path: &str) -> AppResult<PathBuf> {
     if !p.is_absolute() || !is_media_file(&p) {
         return Err(AppError::invalid(
             "path",
-            "not a supported video file (.mp4, .mkv, .webm, .mov)",
+            format!(
+                "not a supported video file (.{})",
+                crate::util::MEDIA_EXTENSIONS.join(", .")
+            ),
         ));
     }
     if !p.is_file() {

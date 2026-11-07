@@ -752,10 +752,7 @@ fn finish_plan(
         }
         None => {
             let dir = input.parent().unwrap_or(Path::new("."));
-            let stem = input
-                .file_stem()
-                .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "clip".into());
+            let stem = crate::util::file_stem(&input);
             crate::util::unique_path(dir, &format!("{stem}_export"), ext)
         }
     };

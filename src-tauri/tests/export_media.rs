@@ -416,7 +416,7 @@ fn editor_save_and_override_replaces_the_clip() {
             ..
         }
     ));
-    assert!(edit::is_override_temp(
+    assert!(vido_lib::work_files::is_work_file(
         &tmp.file_name().unwrap().to_string_lossy()
     ));
     // Stand-in for the Recycle Bin: tests never touch the real one.

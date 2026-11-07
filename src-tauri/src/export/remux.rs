@@ -14,16 +14,6 @@ pub struct WrittenClip {
     pub size_bytes: u64,
 }
 
-/// Temporary name used while a file is being written; renamed when complete so
-/// other tools never see half-written clips.
-pub fn partial_path(path: &Path) -> PathBuf {
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "clip".into());
-    path.with_file_name(format!("{name}.partial"))
-}
-
 /// Writes all packets of `snap` to `path` (stream copy). Timestamps are rebased
 /// so the first video keyframe is at t = 0.
 pub fn write_snapshot(
@@ -32,7 +22,7 @@ pub fn write_snapshot(
     container: Container,
     cancel: Option<&AtomicBool>,
 ) -> AppResult<WrittenClip> {
-    let tmp = partial_path(path);
+    let tmp = crate::work_files::partial(path);
     let result = write_inner(snap, &tmp, container, cancel);
     match result {
         Ok(()) => {
@@ -53,7 +43,7 @@ pub fn write_snapshot(
 
 /// Copies every stream of `input` into a new file/container without re-encoding.
 pub fn remux_file(input: &Path, output: &Path, container: Container) -> AppResult<()> {
-    let tmp = partial_path(output);
+    let tmp = crate::work_files::partial(output);
     let r = (|| -> AppResult<()> {
         let mut dmx = av::Demuxer::open(input)?;
         let mut mux = Muxer::create(&tmp, container.ffmpeg_format())?;

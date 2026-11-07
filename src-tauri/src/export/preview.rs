@@ -8,7 +8,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::av::{sys, Demuxer, Muxer, Packet, StreamSpec};
 use crate::error::AppResult;
-use crate::export::remux::partial_path;
 
 /// Preview files older than this are removed whenever new ones are made.
 const MAX_AGE: Duration = Duration::from_secs(24 * 3600);
@@ -31,7 +30,7 @@ fn cache_stem(input: &Path, meta: &std::fs::Metadata) -> String {
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis());
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    input.to_string_lossy().to_lowercase().hash(&mut h);
+    crate::util::path_key(input).hash(&mut h);
     (mtime, meta.len()).hash(&mut h);
     format!("{:016x}", h.finish())
 }
@@ -77,7 +76,10 @@ pub fn audio_tracks(input: &Path, dir: &Path) -> AppResult<Vec<Option<PathBuf>>>
 
 /// Copies each target stream into its own file in one pass over the input.
 fn write_tracks(dmx: &mut Demuxer, todo: &[Target]) -> AppResult<()> {
-    let partials: Vec<PathBuf> = todo.iter().map(|t| partial_path(&t.path)).collect();
+    let partials: Vec<PathBuf> = todo
+        .iter()
+        .map(|t| crate::work_files::partial(&t.path))
+        .collect();
     let r = (|| -> AppResult<()> {
         let mut muxers = Vec::with_capacity(todo.len());
         for (t, tmp) in todo.iter().zip(&partials) {

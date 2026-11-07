@@ -8,7 +8,6 @@ use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use super::remux::partial_path;
 use super::{AudioOut, CropRect, Plan, VideoPlan};
 use crate::av::filter::{FilterGraph, Pull};
 use crate::av::{self, check, sys, CodecCtx, Demuxer, Frame, Muxer, Packet, StreamSpec};
@@ -304,7 +303,7 @@ pub fn run(
     progress: &mut dyn FnMut(f64, f64),
 ) -> AppResult<RunStats> {
     plan.check_unmoved()?;
-    let tmp = partial_path(&plan.output);
+    let tmp = crate::work_files::partial(&plan.output);
     let result = if matches!(plan.video, VideoPlan::Gif { .. }) {
         super::gif::run(plan, &tmp, cancel, progress).map(|()| Some("gif".to_string()))
     } else {

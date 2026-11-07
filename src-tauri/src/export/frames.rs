@@ -167,10 +167,7 @@ pub fn screenshot(
     let (mut frame, tb, sar) = decode_frame_at(input, t)?;
     let rgb = to_rgb(&mut frame, tb, sar, crop, None)?;
     let png = encode_png(&rgb)?;
-    let stem = input
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "clip".into());
+    let stem = crate::util::file_stem(input);
     let ms = (t * 1000.0).round() as i64;
     let name = format!(
         "{stem}_{}m{:02}s{:03}",

@@ -31,6 +31,7 @@ pub mod ui;
 pub mod update;
 pub mod util;
 pub mod win;
+pub mod work_files;
 
 use std::sync::Arc;
 

@@ -180,10 +180,14 @@ fn remembered_name(d: &mut Detector, key: &str, exe: &Path, title: &str) -> Stri
 }
 
 fn load_names() -> HashMap<String, String> {
-    NAMES_FILE
-        .get()
-        .and_then(|f| std::fs::read_to_string(f).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
+    let Some(file) = NAMES_FILE.get() else {
+        return HashMap::new();
+    };
+    crate::util::read_json(file)
+        .unwrap_or_else(|e| {
+            tracing::warn!("game names: {e}");
+            None
+        })
         .unwrap_or_default()
 }
 

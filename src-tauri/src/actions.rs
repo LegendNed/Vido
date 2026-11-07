@@ -349,10 +349,7 @@ fn output_path_for(state: &AppState, staged: &Path, ext: &str) -> AppResult<Path
             format!("cannot create the clips folder: {e}"),
         )
     })?;
-    let stem = staged
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "clip".into());
+    let stem = crate::util::file_stem(staged);
     Ok(crate::util::unique_path(&dir, &stem, ext))
 }
 

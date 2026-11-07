@@ -80,6 +80,40 @@ pub fn catch_panic<R>(what: &str, f: impl FnOnce() -> R) -> Option<R> {
     }
 }
 
+/// Reads the JSON file at `path`: `Ok(None)` when there is none. A file that
+/// does not parse is first copied to `<name>.corrupt-<time>`, so starting over
+/// never loses it; the error says where it went.
+pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<Option<T>, String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("could not read {} ({e})", path.display())),
+    };
+    serde_json::from_str(&text).map(Some).map_err(|e| {
+        let mut backup = path.as_os_str().to_owned();
+        backup.push(format!(".corrupt-{}", Local::now().format("%Y%m%d-%H%M%S")));
+        let backup = PathBuf::from(backup);
+        let _ = std::fs::copy(path, &backup);
+        format!(
+            "{} was invalid ({e}); kept as {}",
+            path.display(),
+            backup.display()
+        )
+    })
+}
+
+/// The file name of `p` without its extension (`clip` when it has none).
+pub fn file_stem(p: &Path) -> String {
+    p.file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "clip".into())
+}
+
+/// `p` as a key that Windows' case-insensitive, either-slash paths agree on.
+pub fn path_key(p: &Path) -> String {
+    p.to_string_lossy().replace('/', "\\").to_lowercase()
+}
+
 /// `dir/stem.ext`, or `dir/stem (2).ext`, `(3)`, ... if taken.
 pub fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     let first = dir.join(format!("{stem}.{ext}"));

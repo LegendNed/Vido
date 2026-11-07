@@ -95,10 +95,6 @@ impl Drop for Recording {
     }
 }
 
-fn temp_path(final_path: &Path) -> PathBuf {
-    final_path.with_extension("recording.mkv")
-}
-
 fn record(
     snap: Snapshot,
     rx: Receiver<TapPacket>,
@@ -106,7 +102,7 @@ fn record(
     container: Container,
     stop_at: &AtomicI64,
 ) -> AppResult<PathBuf> {
-    let tmp = temp_path(final_path);
+    let tmp = crate::work_files::recording(final_path);
     {
         let epoch = &snap.epoch;
         let mut mux = Muxer::create(&tmp, "matroska")?;

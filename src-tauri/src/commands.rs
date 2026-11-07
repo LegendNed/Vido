@@ -365,10 +365,7 @@ pub async fn delete_clip(app: AppHandle, path: String) -> AppResult<()> {
 pub async fn export_audio_tracks(app: AppHandle, path: String, reveal: bool) -> AppResult<String> {
     let p = ensure_clip(&app, &path)?;
     blocking(move || {
-        let stem = p
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "clip".into());
+        let stem = crate::util::file_stem(&p);
         let dir = p
             .parent()
             .unwrap_or(Path::new("."))
@@ -556,7 +553,9 @@ pub async fn save_edit(
                 hud::toast(ToastKind::Saved, "Export finished", None);
             }
         });
-        app.state::<AppState>().exports.submit(job_id, plan, finish, toast);
+        app.state::<AppState>()
+            .exports
+            .submit(job_id, plan, finish, toast);
         Ok(())
     })
     .await

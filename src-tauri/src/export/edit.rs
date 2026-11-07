@@ -29,9 +29,6 @@ pub enum SaveEditMode {
     Override,
 }
 
-/// Marks the temporary output of an override; such files are not listed as clips.
-pub const OVERRIDE_TEMP_TAG: &str = ".vido-tmp";
-
 /// Recycle attempts while another process (thumbnailer, antivirus, a player)
 /// still has the original open.
 const RECYCLE_ATTEMPTS: u32 = 8;
@@ -39,39 +36,17 @@ const RENAME_ATTEMPTS: u32 = 5;
 /// Pause between attempts.
 pub const RETRY_DELAY: Duration = Duration::from_millis(250);
 
-fn stem_of(p: &Path) -> String {
-    p.file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "clip".into())
-}
-
 fn dir_of(p: &Path) -> &Path {
     p.parent().unwrap_or(Path::new("."))
 }
 
 /// `<stem>_edit.<ext>` next to `input` (`<stem>_edit (2).<ext>`, ... if taken).
 pub fn edit_output_path(input: &Path, ext: &str) -> PathBuf {
-    crate::util::unique_path(dir_of(input), &format!("{}_edit", stem_of(input)), ext)
-}
-
-/// Temporary `<stem>.vido-tmp.<ext>` next to `input` for an override. A
-/// leftover from an earlier failed swap is never reused (it may be the only
-/// copy of that edit).
-pub fn override_temp_path(input: &Path) -> PathBuf {
-    let ext = input
-        .extension()
-        .map(|e| e.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "mp4".into());
     crate::util::unique_path(
         dir_of(input),
-        &format!("{}{OVERRIDE_TEMP_TAG}", stem_of(input)),
-        &ext,
+        &format!("{}_edit", crate::util::file_stem(input)),
+        ext,
     )
-}
-
-/// Whether a file name belongs to an in-progress (or stranded) override.
-pub fn is_override_temp(file_name: &str) -> bool {
-    file_name.to_lowercase().contains(OVERRIDE_TEMP_TAG)
 }
 
 /// Turns the editor's request into a save of `input`. "Save" keeps every option
@@ -120,7 +95,7 @@ pub fn save_request(
             };
             r.container = container;
             (r.video_codec, r.audio_codec) = container.fit_codecs(r.video_codec, r.audio_codec);
-            override_temp_path(input)
+            crate::work_files::override_temp(input)
         }
     };
     r.output_path = Some(output.to_string_lossy().into_owned());
@@ -225,8 +200,8 @@ mod tests {
     use super::super::probe::{ClipAudioTrack, VideoStream};
     use super::super::{plan, AudioOut, ExportAudioTrack, VideoPlan};
     use super::*;
-    use crate::settings::{AudioCodec, VideoCodec};
     use crate::av::q;
+    use crate::settings::{AudioCodec, VideoCodec};
     use crate::settings::{EncoderPreference, QualityPreset, RateMode, ScalePreset};
 
     fn info(codec: Option<VideoCodec>, codec_name: &str, audio_codec: &str) -> MediaInfo {
@@ -344,23 +319,6 @@ mod tests {
             edit_output_path(&input, "mp4").file_name().unwrap(),
             "Vido_2026-10-18_edit (2).mp4"
         );
-    }
-
-    #[test]
-    fn override_temp_names_are_unique_and_hidden() {
-        let dir = tempfile::tempdir().unwrap();
-        let input = dir.path().join("clip.mkv");
-        let tmp = override_temp_path(&input);
-        assert_eq!(tmp.file_name().unwrap(), "clip.vido-tmp.mkv");
-        assert!(is_override_temp("clip.vido-tmp.mkv"));
-        assert!(!is_override_temp("clip.mkv"));
-        // A stranded temp file from an earlier attempt is left alone.
-        std::fs::write(&tmp, b"x").unwrap();
-        let next = override_temp_path(&input);
-        assert_eq!(next.file_name().unwrap(), "clip.vido-tmp (2).mkv");
-        assert!(is_override_temp(
-            &next.file_name().unwrap().to_string_lossy()
-        ));
     }
 
     #[test]
@@ -496,7 +454,7 @@ mod tests {
         let bin = dir.path().join("bin");
         std::fs::create_dir(&bin).unwrap();
         let original = dir.path().join("clip.mp4");
-        let edited = override_temp_path(&original);
+        let edited = crate::work_files::override_temp(&original);
         std::fs::write(&original, b"original").unwrap();
         std::fs::write(&edited, b"edited").unwrap();
         Files {
