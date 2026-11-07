@@ -4,10 +4,8 @@ import { HotkeyRecorder } from "../../components/HotkeyRecorder";
 import { Icon } from "../../components/Icon";
 import { Badge, Button, Field } from "../../components/controls";
 import { commands } from "../../lib/tauri/commands";
-import { useEvent } from "../../lib/tauri/events";
 import {
   errorMessage,
-  type AudioDeviceInfo,
   type DisplayInfo,
   type QualityTier,
   type Settings,
@@ -15,6 +13,7 @@ import {
 import { useApp } from "../../stores/app";
 import { AudioDeviceChecklist } from "../audio/AudioDeviceChecklist";
 import { trackSummary } from "../audio/devices";
+import { useDevices } from "../audio/useDeviceSync";
 import { QualityCards } from "../capture/QualityCards";
 import { applyPreset, RECORDING_PRESETS } from "../capture/recordingPresets";
 import LENGTHS from "../../../config/clip-lengths.json";
@@ -36,7 +35,7 @@ export function FirstRun() {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState<Settings | null>(current);
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
-  const [devices, setDevices] = useState<AudioDeviceInfo[] | null>(null);
+  const devices = useDevices((s) => s.devices);
   const [busy, setBusy] = useState(false);
   const [recommended, setRecommended] = useState<QualityTier | null>(null);
 
@@ -61,12 +60,10 @@ export function FirstRun() {
   }, [redo]);
 
   useEffect(() => {
-    void commands.listDisplays().then(setDisplays);
-    commands.listAudioDevices().then(setDevices, () => {
-      setDevices([]);
+    commands.listDisplays().then(setDisplays, () => {
+      setDisplays([]);
     });
   }, []);
-  useEvent("audio-devices-changed", setDevices);
 
   if (!draft) return null;
   const edit = (fn: (d: Settings) => void) => {

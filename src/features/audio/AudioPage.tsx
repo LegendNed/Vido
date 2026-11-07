@@ -15,34 +15,29 @@ import {
 import { AUDIO_CODEC_OPTIONS } from "../../lib/options";
 import { commands } from "../../lib/tauri/commands";
 import { useEvent } from "../../lib/tauri/events";
-import { errorMessage, type AudioDeviceInfo, type AudioTrackSettings } from "../../lib/tauri/types";
+import type { AudioTrackSettings } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { AudioDeviceChecklist, type Level } from "./AudioDeviceChecklist";
 import { trackSummary } from "./devices";
+import { useDevices } from "./useDeviceSync";
 import { LIMITS } from "../../lib/limits";
 
 /** Audio devices and format: the audio half of the Recording page. */
 export function AudioSettings() {
   const settings = useApp((s) => s.settings);
   const update = useApp((s) => s.update);
-  const notify = useApp((s) => s.notify);
   const status = useApp((s) => s.status);
   const fieldError = useApp((s) => s.fieldError);
-  const [devices, setDevices] = useState<AudioDeviceInfo[] | null>(null);
+  const devices = useDevices((s) => s.devices);
   const [levels, setLevels] = useState<Record<string, Level>>({});
 
   useEffect(() => {
-    commands.listAudioDevices().then(setDevices, (e: unknown) => {
-      setDevices([]);
-      notify("error", "Could not list audio devices", errorMessage(e));
-    });
     void commands.setMetersEnabled(true);
     return () => {
       void commands.setMetersEnabled(false);
     };
-  }, [notify]);
+  }, []);
 
-  useEvent("audio-devices-changed", setDevices);
   useEvent("audio-levels", (ls) => {
     setLevels((prev) => {
       const next: Record<string, Level> = {};

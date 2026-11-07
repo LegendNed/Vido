@@ -41,7 +41,9 @@ export function HotkeysPage() {
   const [statuses, setStatuses] = useState<HotkeyStatus[]>([]);
 
   const refresh = useCallback(() => {
-    void commands.getHotkeyStatus().then(setStatuses);
+    commands.getHotkeyStatus().then(setStatuses, (e: unknown) => {
+      console.warn("Hotkey status unavailable:", e);
+    });
   }, []);
   useEffect(refresh, [refresh]);
   useEvent("settings-changed", refresh);
