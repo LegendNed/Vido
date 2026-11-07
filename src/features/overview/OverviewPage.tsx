@@ -2,17 +2,13 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 
 import { Icon } from "../../components/Icon";
 import { Badge, Button, Field, Keys, Section, Segmented, Toggle } from "../../components/controls";
-import { formatBytes, formatTime } from "../../lib/format";
+import { formatBytes, formatLength, formatTime } from "../../lib/format";
 import { useApp } from "../../stores/app";
 import { directionOf, setDeviceChecked } from "../audio/devices";
 import LENGTHS from "../../../config/clip-lengths.json";
 import type { Destination } from "../main/pages";
 import { bufferLabel, bufferTone, isStopped, useBufferActions } from "../buffer/bufferStatus";
 import { useClips } from "../clips/useClips";
-
-function lengthLabel(s: number): string {
-  return s < 60 || s % 60 !== 0 ? `${s} s` : `${s / 60} min`;
-}
 
 /**
  * Home page: what Vido is doing right now and the handful of settings people
@@ -141,7 +137,7 @@ export function OverviewPage({
         <Field label="Clip length" description="How much Save clip keeps.">
           <Segmented
             value={length}
-            options={lengths.map((s) => ({ value: s, label: lengthLabel(s) }))}
+            options={lengths.map((s) => ({ value: s, label: formatLength(s) }))}
             onChange={(v) => {
               update((d) => {
                 d.capture.bufferSeconds = v;

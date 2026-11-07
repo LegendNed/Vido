@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { clamp, formatBytes, formatDuration, formatTime, parseSizeMb } from "./format";
+import {
+  clamp,
+  formatBytes,
+  formatDuration,
+  formatLength,
+  formatTime,
+  parseSizeMb,
+} from "./format";
 
 describe("formatTime", () => {
   it("formats minutes and seconds, with or without a fraction", () => {
@@ -57,5 +64,14 @@ describe("clamp", () => {
     expect(clamp(5, 0, 1)).toBe(1);
     expect(clamp(-5, 0, 1)).toBe(0);
     expect(clamp(0.5, 0, 1)).toBe(0.5);
+  });
+});
+
+describe("formatLength", () => {
+  it("uses minutes only for whole minutes", () => {
+    expect(formatLength(90)).toBe("90 s");
+    expect(formatLength(120)).toBe("2 min");
+    expect(formatLength(60, true)).toBe("1 minute");
+    expect(formatLength(300, true)).toBe("5 minutes");
   });
 });

@@ -17,14 +17,9 @@ import { useDevices } from "../audio/useDeviceSync";
 import { QualityCards } from "../capture/QualityCards";
 import { applyPreset, RECORDING_PRESETS } from "../capture/recordingPresets";
 import LENGTHS from "../../../config/clip-lengths.json";
+import { formatLength } from "../../lib/format";
 
 const STEPS = ["Display", "Audio", "Buffer", "Hotkey"] as const;
-
-/** 30 → "30 seconds", 120 → "2 minutes", 90 → "90 seconds". */
-function formatLength(s: number): string {
-  if (s < 60 || s % 60 !== 0) return `${s} seconds`;
-  return `${s / 60} minute${s > 60 ? "s" : ""}`;
-}
 
 export function FirstRun() {
   const current = useApp((s) => s.settings);
@@ -174,7 +169,7 @@ export function FirstRun() {
                     });
                   }}
                 >
-                  {formatLength(s)}
+                  {formatLength(s, true)}
                 </Button>
               ))}
             </div>
@@ -204,7 +199,7 @@ export function FirstRun() {
             <h2>Save clip</h2>
             <p className="muted">
               Press this anytime - even in a game - to save everything in the buffer as a clip (the
-              last {formatLength(draft.capture.bufferSeconds)}, chosen in the previous step).
+              last {formatLength(draft.capture.bufferSeconds, true)}, chosen in the previous step).
             </p>
             <div className="card" style={{ padding: "0 14px", margin: "14px 0" }}>
               <Field label="Save clip">

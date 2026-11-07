@@ -8,7 +8,7 @@ import { formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo, type DiskSpace } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
-import { clipGame } from "../clips/clipView";
+import { clipGame, NO_GAME } from "../clips/clipView";
 import { dragOut } from "../clips/media";
 import {
   cancelShrink,
@@ -24,7 +24,6 @@ import { useClips } from "../clips/useClips";
 const BIGGEST = 8;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const AGES = [7, 30, 90, 180].map((d) => ({ value: d, label: `Older than ${d} days` }));
-const NO_GAME = "Other clips";
 /** Games listed before "Show all"; the full list scrolls. */
 const TOP_GAMES = 5;
 

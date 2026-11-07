@@ -17,6 +17,13 @@ export function formatDuration(seconds: number): string {
   return formatTime(seconds, 0);
 }
 
+/** A clip length: "30 s", "2 min", "90 s"; `long` spells it out ("2 minutes"). */
+export function formatLength(seconds: number, long = false): string {
+  if (seconds < 60 || seconds % 60 !== 0) return long ? `${seconds} seconds` : `${seconds} s`;
+  const m = seconds / 60;
+  return long ? `${m} minute${m > 1 ? "s" : ""}` : `${m} min`;
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];

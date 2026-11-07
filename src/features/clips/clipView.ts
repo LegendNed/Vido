@@ -97,7 +97,7 @@ export function dateGroup(ms: number, now = new Date()): string {
 }
 
 /** Heading for clips that are not in a game's folder. */
-const NO_GAME = "Other clips";
+export const NO_GAME = "Other clips";
 
 /**
  * Clips under headings. By date: newest heading first. By game: in the order the

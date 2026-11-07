@@ -13,7 +13,7 @@ import {
   Slider,
   Toggle,
 } from "../../components/controls";
-import { formatBitrate } from "../../lib/format";
+import { formatBitrate, formatLength } from "../../lib/format";
 import {
   codecOptions,
   encoderOptions,
@@ -402,7 +402,7 @@ export function CaptureSettings() {
                   });
                 }}
               >
-                {s < 60 ? `${s} s` : `${s / 60} min`}
+                {formatLength(s)}
               </Button>
             ))}
           </div>
