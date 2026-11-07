@@ -50,7 +50,8 @@ export const PRESETS: Preset[] = (presetData as PresetData[]).map((p) => ({
   needsCopy: p.copy,
   apply: (v) =>
     p.copy
-      ? // Copying keeps the encode options, but target size and WebM can't copy.
+      ? // Copying keeps the encode options, but a size target or WebM would block the
+        // copy (export::video_copy_blocker in Rust).
         set(
           v,
           {

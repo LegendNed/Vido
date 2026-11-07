@@ -49,7 +49,8 @@ export function codecOptions(caps: EncoderCapabilities | null): Option<VideoCode
           ? caps.bestHevc
           : caps.bestAv1
       : null;
-    const hw = best && !best.startsWith("lib") ? " · GPU" : best ? " · CPU" : "";
+    const hardware = caps?.encoders.find((e) => e.id === best)?.hardware;
+    const hw = best ? (hardware ? " · GPU" : " · CPU") : "";
     return {
       value: c,
       label: `${CODEC_LABEL[c]}${caps ? (best ? hw : " · unavailable") : ""}`,

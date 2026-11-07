@@ -58,35 +58,28 @@ export function MainWindow() {
     const clip = windowInit().clip;
     if (clip) openEditor(clip);
   }, [openEditor]);
-  useEvent("editor-open", (e) => {
-    setPage("clips");
-    openEditor(e.path);
-  });
-  useEvent("navigate", (n) => {
-    const r = resolve(n.page);
+  /** Every way of changing page ends here (ids from Rust are checked by `resolve`). */
+  const navigate = (id: string, clip: string | null = null) => {
+    const r = resolve(id);
     if (!r) return;
-    setPage(r.page);
-    const group = r.group;
-    if (group) setTarget((t) => ({ group, seq: (t?.seq ?? 0) + 1 }));
-  });
-  const select = (p: PageId) => {
-    setOpenPath(null);
-    setPage(p);
-    setTarget(null);
-  };
-  const openClip = (path: string) => {
-    setOpenPath(path);
-    setPage("clips");
-    setTarget(null);
-  };
-  const go = (to: Destination) => {
-    const r = resolve(to);
-    if (!r) return;
-    setOpenPath(null);
+    setOpenPath(clip);
     setPage(r.page);
     const group = r.group;
     setTarget(group ? (t) => ({ group, seq: (t?.seq ?? 0) + 1 }) : null);
   };
+  const go = (to: Destination) => {
+    navigate(to);
+  };
+  const openClip = (path: string) => {
+    navigate("clips", path);
+  };
+  useEvent("editor-open", (e) => {
+    go("clips");
+    openEditor(e.path);
+  });
+  useEvent("navigate", (n) => {
+    navigate(n.page);
+  });
 
   if (loadError) {
     return (
@@ -123,7 +116,7 @@ export function MainWindow() {
           page={page}
           group={page === "settings" ? group : null}
           collapsed={collapsed}
-          onPage={select}
+          onPage={go}
           onSettings={(g) => {
             go(g);
           }}

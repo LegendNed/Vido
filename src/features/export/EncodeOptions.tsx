@@ -223,7 +223,7 @@ export function EncodeOptions<T extends EncodeValues>({
             value={v.rateMode}
             options={RATE_MODE_OPTIONS}
             onChange={(m) => {
-              // A size target always re-encodes.
+              // A size target always re-encodes (export::video_copy_blocker in Rust).
               patch(
                 m === "targetSize" && hasCopy
                   ? { rateMode: m, streamCopy: false }
