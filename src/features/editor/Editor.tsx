@@ -38,6 +38,7 @@ import { useHistory } from "./useHistory";
 import { useLaneAudio } from "./useLaneAudio";
 import { LIMITS } from "../../lib/limits";
 import { useEditor } from "./editorStore";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 /** Waveform resolution (buckets across the whole clip). */
 const WAVE_BUCKETS = 1600;
@@ -715,7 +716,9 @@ function ClipEditor({
                 variant="ghost"
                 icon="folder"
                 title="Show in folder"
-                onClick={() => void commands.revealClip(info.path)}
+                onClick={() => {
+                  clipFiles.reveal(info.path);
+                }}
               />
               <span className="transport-sep" />
               <span className="muted small">Loop</span>

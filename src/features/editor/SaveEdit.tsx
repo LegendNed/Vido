@@ -8,6 +8,7 @@ import { errorMessage, type ExportProgress, type SaveEditMode } from "../../lib/
 import { useApp } from "../../stores/app";
 import { newJobId, runExport, type ExportOutcome } from "../export/runExport";
 import { buildRequest, type EditState } from "./model";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 interface SaveJob {
   id: string;
@@ -46,16 +47,9 @@ export function SaveActions({
   const notify = useApp((s) => s.notify);
   /** The saved-clip notice's buttons. */
   const savedActions = (clip: string) => [
-    { label: "Play", run: () => void commands.openClipExternal(clip) },
-    {
-      label: "Copy",
-      run: () =>
-        void commands.copyClip(clip).then(
-          () => notify("info", "Clip copied", "Paste it anywhere with Ctrl+V."),
-          (e: unknown) => notify("error", "Couldn't copy the clip", errorMessage(e)),
-        ),
-    },
-    { label: "Open folder", run: () => void commands.revealClip(clip) },
+    { label: "Play", run: () => clipFiles.play(clip) },
+    { label: "Copy", run: () => clipFiles.copy(clip) },
+    { label: "Open folder", run: () => clipFiles.reveal(clip) },
   ];
   const [job, setJob] = useState<SaveJob | null>(null);
   const [confirming, setConfirming] = useState(false);

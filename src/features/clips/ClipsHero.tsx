@@ -7,7 +7,7 @@ import type { ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { clipGame } from "./clipView";
 import { clipSrc } from "../../lib/media";
-import { dragOut } from "./media";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 /**
  * Store-style banner for the newest clip. The small thumbnail shows at once;
@@ -34,7 +34,7 @@ export function ClipsHero({
   const at = Math.min(clip.durationSec / 3, 1).toFixed(2);
   return (
     <section
-      {...dragOut(clip.path)}
+      {...clipFiles.dragOut(clip.path)}
       className="clips-hero theme-dark"
       style={
         clip.thumbnail ? { backgroundImage: `url("${convertFileSrc(clip.thumbnail)}")` } : undefined

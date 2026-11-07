@@ -22,6 +22,7 @@ import { Input } from "../../components/ui/misc";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 const stemOf = (name: string) => name.replace(/\.[^.]+$/, "");
 
@@ -62,12 +63,9 @@ export function ClipActions({ clip }: { clip: ClipInfo }) {
         size="icon-sm"
         title="Copy clip"
         aria-label="Copy clip"
-        onClick={() =>
-          void act(async () => {
-            await commands.copyClip(clip.path);
-            notify("info", "Clip copied", "Paste it anywhere with Ctrl+V.");
-          })
-        }
+        onClick={() => {
+          clipFiles.copy(clip.path);
+        }}
       >
         <Icon name="copy" size={14} />
       </UiButton>
@@ -78,10 +76,18 @@ export function ClipActions({ clip }: { clip: ClipInfo }) {
           </UiButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => void act(() => commands.openClipExternal(clip.path))}>
+          <DropdownMenuItem
+            onSelect={() => {
+              clipFiles.play(clip.path);
+            }}
+          >
             <Icon name="external" /> Open in default player
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void act(() => commands.revealClip(clip.path))}>
+          <DropdownMenuItem
+            onSelect={() => {
+              clipFiles.reveal(clip.path);
+            }}
+          >
             <Icon name="folder" /> Show in folder
           </DropdownMenuItem>
           <DropdownMenuItem

@@ -51,9 +51,9 @@ import {
 } from "./clipView";
 import { ClipViewer } from "./ClipViewer";
 import { clipSrc, unloadVideo } from "../../lib/media";
-import { dragOut } from "./media";
 import { useClips } from "./useClips";
 import { useEditor } from "../editor/editorStore";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 /** `open`: a clip to show in the viewer right away (e.g. picked on the Overview page). */
 export function ClipsPage({ open }: { open?: string | null }) {
@@ -527,7 +527,7 @@ const ClipCard = memo(function ClipCard({
         role="button"
         tabIndex={0}
         title={selecting ? "Select" : "Play · drag into Discord or a folder"}
-        {...(selecting ? {} : dragOut(c.path))}
+        {...(selecting ? {} : clipFiles.dragOut(c.path))}
         style={
           c.thumbnail ? { backgroundImage: `url("${convertFileSrc(c.thumbnail)}")` } : undefined
         }

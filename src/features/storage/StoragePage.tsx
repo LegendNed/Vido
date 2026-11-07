@@ -9,7 +9,6 @@ import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo, type DiskSpace } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { clipGame, NO_GAME } from "../clips/clipView";
-import { dragOut } from "../clips/media";
 import {
   cancelShrink,
   runShrink,
@@ -19,6 +18,7 @@ import {
   type ShrinkLevel,
 } from "../clips/shrink";
 import { useClips } from "../clips/useClips";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 /** Rows in "Biggest clips". */
 const BIGGEST = 8;
@@ -205,7 +205,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                   <button
                     type="button"
                     className="storage-thumb"
-                    {...dragOut(c.path)}
+                    {...clipFiles.dragOut(c.path)}
                     title="Play"
                     style={
                       c.thumbnail
@@ -246,7 +246,9 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                     variant="ghost"
                     icon="folder"
                     title="Show in folder"
-                    onClick={() => void commands.revealClip(c.path)}
+                    onClick={() => {
+                      clipFiles.reveal(c.path);
+                    }}
                   />
                   <Button
                     small

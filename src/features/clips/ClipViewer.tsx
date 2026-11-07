@@ -12,8 +12,8 @@ import { useApp } from "../../stores/app";
 import { OverlayTitleBar } from "../../components/WindowControls";
 import { clipGame } from "./clipView";
 import { clipSrc, unloadVideo } from "../../lib/media";
-import { dragOut } from "./media";
 import { useEditor } from "../editor/editorStore";
+import { clipFiles } from "../clipFiles/clipFiles";
 
 const VOLUME_KEY = "vido.viewer.volume";
 /** Controls fade out after this long without mouse movement (while playing). */
@@ -303,7 +303,7 @@ export function ClipViewer({
         <video
           ref={video}
           className="viewer-video"
-          {...dragOut(clip.path)}
+          {...clipFiles.dragOut(clip.path)}
           poster={clip.thumbnail ? convertFileSrc(clip.thumbnail) : undefined}
           playsInline
           onClick={togglePlay}
@@ -350,7 +350,9 @@ export function ClipViewer({
             </div>
             <Button
               icon="external"
-              onClick={() => void commands.openClipExternal(clip.path).catch(() => undefined)}
+              onClick={() => {
+                clipFiles.play(clip.path);
+              }}
             >
               Open in default player
             </Button>
@@ -382,7 +384,9 @@ export function ClipViewer({
             variant="ghost"
             icon="folder"
             title="Show in folder"
-            onClick={() => void commands.revealClip(clip.path).catch(() => undefined)}
+            onClick={() => {
+              clipFiles.reveal(clip.path);
+            }}
           />
           <ConfirmButton icon="trash" title="Delete clip" onConfirm={() => void remove()} />
           <Button variant="ghost" icon="x" title="Close (Esc)" onClick={onClose} />
