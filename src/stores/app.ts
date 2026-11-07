@@ -164,15 +164,21 @@ export const useApp = create<AppStore>((set, get) => ({
   flush: async () => {
     const draft = get().settings;
     if (!draft) return false;
+    // An edit made while this save is in flight is newer: it stays, and its own save follows.
+    const superseded = () => get().settings !== draft;
     try {
       const saved = await commands.updateSettings(draft);
-      set({ settings: saved, confirmed: saved, fieldError: null });
-      void commands.getAppInfo().then((info) => {
-        set({ info });
-      });
+      if (superseded()) set({ confirmed: saved });
+      else set({ settings: saved, confirmed: saved, fieldError: null });
+      commands.getAppInfo().then(
+        (info) => {
+          set({ info });
+        },
+        () => undefined,
+      );
       return true;
     } catch (e) {
-      set({ settings: get().confirmed, fieldError: isAppError(e) ? e : null });
+      if (!superseded()) set({ settings: get().confirmed, fieldError: isAppError(e) ? e : null });
       get().notify("error", "Settings not saved", errorMessage(e));
       return false;
     }
