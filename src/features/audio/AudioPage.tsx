@@ -22,7 +22,7 @@ import { trackSummary } from "./devices";
 import { useDevices } from "./useDeviceSync";
 import { LIMITS } from "../../lib/limits";
 
-/** Audio devices and format: the audio half of the Recording page. */
+/** Audio devices and format (Settings › Audio). */
 export function AudioSettings() {
   const settings = useApp((s) => s.settings);
   const update = useApp((s) => s.update);

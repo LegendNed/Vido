@@ -108,7 +108,6 @@ export function SettingsPage({ target }: { target: SettingsTarget | null }) {
     });
   }, []);
 
-  // Ctrl+F focuses the search box while this page is open.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {

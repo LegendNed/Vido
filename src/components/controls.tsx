@@ -534,7 +534,6 @@ export function Keys({ accelerator }: { accelerator: string }) {
 
 /** Level meter: `level` and `peak` are linear 0..1. */
 export function Meter({ level, peak, width }: { level: number; peak: number; width?: number }) {
-  // -60 dB .. 0 dB fills the bar.
   const toPct = (v: number) => clamp(((dbFromLinear(v) + 60) / 60) * 100, 0, 100);
   return (
     <div
@@ -587,7 +586,6 @@ export function SeverityIcon({ severity }: { severity: "info" | "warning" | "err
   }
 }
 
-/** Inline alert. */
 export function Banner({
   tone = "warn",
   children,

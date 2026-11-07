@@ -124,7 +124,7 @@ export function FirstRun() {
               })}
             </div>
             <p className="muted small">
-              You can switch to a specific window or region later in Settings → Recording.
+              You can switch to a specific window or region later in Settings → Video.
             </p>
           </>
         )}

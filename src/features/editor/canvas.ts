@@ -69,7 +69,6 @@ export function paintWaveform(
   const cols = Math.max(1, Math.floor(w));
   let fill = "";
   for (let x = 0; x < cols; x++) {
-    // Loudest bucket under this column.
     const a = Math.floor((x / cols) * n);
     const b = Math.max(a + 1, Math.floor(((x + 1) / cols) * n));
     let peak = 0;

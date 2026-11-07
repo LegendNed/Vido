@@ -79,7 +79,6 @@ export function ClipViewer({
   const [overChrome, setOverChrome] = useState(false);
   const idleTimer = useRef<number | undefined>(undefined);
 
-  // Load the current clip; unload it when switching or closing.
   useEffect(() => {
     const v = video.current;
     if (!v) return;
@@ -153,7 +152,6 @@ export function ClipViewer({
     [notify],
   );
 
-  // Auto-hide the controls while playing and the mouse rests.
   const wake = useCallback(() => {
     setIdle(false);
     window.clearTimeout(idleTimer.current);

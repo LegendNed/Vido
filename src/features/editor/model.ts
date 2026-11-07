@@ -89,10 +89,8 @@ export function initialState(d: ClipDetails, defaults: ExportDefaults): EditStat
 
 const isUnity = (l: Lane) => !l.muted && Math.abs(l.volume - 1) < 1e-4;
 
-/** Heard in the output: not muted and above 0 %. */
 export const isAudible = (l: Lane) => !l.muted && l.volume > 0;
 
-/** Track indices of the lanes the user edits (all but a recorded mix). */
 export function editableLanes(s: LaneSet): number[] {
   return s.lanes.map((_, i) => i).filter((i) => !(s.recordedMix && i === 0));
 }

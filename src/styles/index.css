@@ -3,7 +3,7 @@
  * Light/dark follows the Windows app mode: `src/lib/theme.ts` toggles `.dark` on
  * <html> from `prefers-color-scheme`. `.theme-dark` re-applies the dark set to
  * surfaces drawn over video (clip player, editor stage), whatever the theme.
- * The older hand-written styles (`global.css`, `views.css`, …) use the aliases at
+ * The older hand-written styles (`global.css`, the feature stylesheets) use the aliases at
  * the bottom, which map onto these tokens.
  */
 

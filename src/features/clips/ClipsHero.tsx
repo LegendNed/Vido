@@ -21,7 +21,7 @@ export function ClipsHero({
   clip: ClipInfo;
   onPlay: () => void;
   onEdit: () => void;
-  /** Extra buttons in the top-right corner (open, folder, copy, delete). */
+  /** Extra buttons in the top-right corner (the clip's star, copy and menu). */
   tools?: ReactNode;
 }) {
   const [frameReady, setFrameReady] = useState(false);

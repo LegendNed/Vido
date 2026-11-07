@@ -43,7 +43,6 @@ import { useEditor } from "./editorStore";
 const WAVE_BUCKETS = 1600;
 /** Waveforms decoded at the same time (each one reads the whole file). */
 const WAVE_JOBS = 3;
-/** Most blur areas (the export allows 16). */
 
 /** Loads a clip and shows the editor for it (inside the main window's editor modal). */
 export function ClipLoader({
@@ -167,7 +166,6 @@ function ClipEditor({
   const duration = info.durationSec;
   const frame = 1 / fps;
 
-  // Waveforms, a few tracks at a time.
   useEffect(() => {
     let cancelled = false;
     const live = () => !cancelled;
@@ -189,7 +187,6 @@ function ClipEditor({
     };
   }, [path, tracks]);
 
-  // Frame-accurate time display.
   useEffect(() => {
     const v = video.current;
     if (!v) return;
@@ -379,7 +376,6 @@ function ClipEditor({
     edit((d) => ({ ...d, ...patch }));
   };
 
-  // Blur areas.
   const closeBlur = useCallback(() => {
     setBlurMode(false);
     setBlurSel(null);
@@ -430,7 +426,6 @@ function ClipEditor({
     }
   }, [path, current, s.crop, notify]);
 
-  // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;

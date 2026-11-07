@@ -281,7 +281,8 @@ export function AdvancedPage() {
           </Field>
           <Field label="Privacy">
             <span className="muted">
-              No accounts, no uploads, no telemetry, no automatic updates.
+              No accounts, no uploads, no telemetry. Update checks only ask GitHub for the latest
+              release; nothing installs until you choose to.
             </span>
           </Field>
         </Section>

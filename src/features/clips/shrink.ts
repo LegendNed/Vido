@@ -37,7 +37,6 @@ export const worthShrinking = (c: ClipInfo, level: ShrinkLevel) =>
 function encoding(defaults: ExportDefaults, level: ShrinkLevel): ExportDefaults {
   const small = PRESETS.find((p) => p.id === "small");
   const x = small ? small.apply({ ...defaults }) : { ...defaults };
-  // Every recorded audio track is kept as it is.
   const base = { ...x, mixAudio: false };
   return level === "small" ? base : { ...base, videoCodec: "h264", quality: 26 };
 }

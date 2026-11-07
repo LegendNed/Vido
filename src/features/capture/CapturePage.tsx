@@ -53,7 +53,7 @@ const BITRATE_OPTIONS: Option<"auto" | number>[] = [
   ...[5, 8, 10, 15, 20, 25, 30, 40, 50, 60].map((m) => ({ value: m * 1000, label: `${m} Mbps` })),
 ];
 
-/** Video source, quality and replay buffer: the video half of the Recording page. */
+/** Video source, quality and replay buffer (Settings › Video). */
 export function CaptureSettings() {
   const [confirmDisk, setConfirmDisk] = useState(false);
   const settings = useApp((s) => s.settings);

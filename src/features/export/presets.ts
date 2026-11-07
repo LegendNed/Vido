@@ -17,7 +17,6 @@ export interface Preset {
   apply: <T extends EncodeValues>(v: T) => T;
 }
 
-/** Sets `values` (and `streamCopy`, where the value has it). */
 function set<T extends EncodeValues>(
   v: T,
   values: Partial<ExportDefaults>,

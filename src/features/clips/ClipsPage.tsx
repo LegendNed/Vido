@@ -206,7 +206,7 @@ export function ClipsPage({ open }: { open?: string | null }) {
               </>
             )}{" "}
             to save everything in the buffer as a clip. How much it keeps is set on the Overview
-            page or in Settings → Recording.
+            page or in Settings → Video.
           </p>
         </div>
       ) : (

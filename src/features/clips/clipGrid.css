@@ -48,7 +48,7 @@
     margin-top: 6px;
   }
 
-  /* Open / folder / copy / delete on the featured clip, top-right over the image. */
+  /* The featured clip's star, copy and menu, top-right over the image. */
   .hero-tools {
     position: absolute;
     top: 8px;
@@ -68,7 +68,6 @@
     gap: 8px;
     color: var(--text-muted);
   }
-  /* Resolution / codec / tracks: wrap inside the card instead of spilling out. */
   /* One row: tags that don't fit are listed by the "+N" chip (TagRow). */
   .clip-tags {
     display: flex;

@@ -51,7 +51,6 @@ function Item({
   );
 }
 
-/** Buffer state and memory, capture source, resolution and bitrate in the sidebar footer. */
 /** Shown under the buffer state while no game is detected (`config/idle-phrases.json`). */
 const randomPhrase = () => idlePhrases[Math.floor(Math.random() * idlePhrases.length)] ?? "";
 
@@ -74,7 +73,6 @@ function useGame(): string | null {
   return game;
 }
 
-/** An idle phrase that changes every 45 s. */
 function useIdlePhrase(): string {
   const [phrase, setPhrase] = useState(randomPhrase);
   useEffect(() => {
@@ -101,6 +99,7 @@ function useRecentDrops(total: number, windowSec: number): number {
   return recent;
 }
 
+/** Buffer state and memory, capture source, resolution and bitrate in the sidebar footer. */
 function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const status = useApp((s) => s.status);
   const game = useGame();
@@ -152,7 +151,6 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
     <div
       className={cn(
         "flex gap-2 rounded-md border bg-background/50 text-xs leading-5",
-        // Collapsed: just the dot, centred in a square.
         collapsed ? "h-9 items-center justify-center" : "items-start px-2.5 py-2",
       )}
       title={collapsed ? `${text}\n${activity}` : undefined}
@@ -184,7 +182,6 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
                 className="ml-auto size-3.5 shrink-0 cursor-help text-orange-500"
               >
                 <title>{dropped}</title>
-                {/* An outlined "info" badge, at the right end of the line. */}
                 <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.6" />
                 <circle cx="8" cy="4.9" r="1" fill="currentColor" />
                 <rect x="7.15" y="6.9" width="1.7" height="5" rx="0.85" fill="currentColor" />
@@ -235,7 +232,6 @@ export function AppSidebar({
           collapsed ? "w-14" : "w-60",
         )}
       >
-        {/* Part of the title bar: drags the window. */}
         <div
           data-tauri-drag-region
           className={cn("flex h-14 items-center gap-2 px-3", collapsed && "justify-center px-0")}

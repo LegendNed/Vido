@@ -203,7 +203,6 @@ function Ruler({ duration }: { duration: number }) {
         const t = i * step;
         const label = formatTime(t, digits);
         const x = Math.round(t * pxPerSec) + 4;
-        // Keep the last label inside the ruler.
         if (x + g.measureText(label).width > w) break;
         g.fillText(label, x, 1);
       }

@@ -1,11 +1,11 @@
 /* In the `components` layer so Tailwind utilities (shadcn/ui) win over these. */
 @layer components {
-  /* Clip viewer: the full-window player over the Clips page.
+  /* Clip viewer: the player dialog over the Clips page.
    Colors come from the theme tokens; only the video backdrop and the scrims over
    media are fixed. */
 
   /* Surfaces drawn over video or a thumbnail are always dark, whatever the theme:
-   they carry `.theme-dark` (global.css); these slightly stronger fills read
+   they carry `.theme-dark` (index.css); these slightly stronger fills read
    better over moving video. */
   .viewer,
   .clips-hero {

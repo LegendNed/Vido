@@ -28,7 +28,7 @@ import "./features/settings/settings.css";
 
 // Lets CSS style per-window (e.g. transparent HUD / region overlay).
 document.documentElement.classList.add(`win-${getCurrentWindow().label}`);
-// Mica backdrop + Windows accent color (light/dark follows the system via CSS).
+// Light/dark follows the Windows app mode.
 initAppearance();
 
 // The webview's own context menu (reload, inspect) is not useful in an app.

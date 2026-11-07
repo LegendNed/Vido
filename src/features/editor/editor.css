@@ -2,7 +2,6 @@
 @layer components {
   /* ---------------------------------------------------------------- editor */
 
-  /* Header row sits on Mica; the work area below is a content layer. */
   .editor {
     display: grid;
     grid-template-rows: auto 1fr;
