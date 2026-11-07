@@ -42,7 +42,7 @@ export interface EditState {
   /** Areas to blur, in source pixels. */
   blur: CropRect[];
   vertical: Vertical;
-  /** Animated GIF instead of a video (no sound, 15 fps, up to 480 px). */
+  /** Animated GIF instead of a video (no sound; limits in `LIMITS.export.gif`). */
   gif: boolean;
   /** Playback speed, 0.25–4. */
   speed: number;

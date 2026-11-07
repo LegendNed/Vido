@@ -15,15 +15,12 @@ import type {
   Vendor,
   VideoCodec,
 } from "./tauri/types";
+import { LIMITS } from "./limits";
 
-export const FPS_OPTIONS: Option<0 | 24 | 30 | 48 | 60 | 120>[] = [
-  { value: 0, label: "Native (display)" },
-  { value: 24, label: "24 fps" },
-  { value: 30, label: "30 fps" },
-  { value: 48, label: "48 fps" },
-  { value: 60, label: "60 fps" },
-  { value: 120, label: "120 fps" },
-];
+export const FPS_OPTIONS: Option<number>[] = LIMITS.capture.fps.map((v) => ({
+  value: v,
+  label: v === 0 ? "Native (display)" : `${v} fps`,
+}));
 
 export const SCALE_OPTIONS: Option<ScalePreset>[] = [
   { value: "native", label: "Source (100%)" },

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { clamp } from "../../lib/format";
 import type { CropRect } from "../../lib/tauri/types";
-import { normalizeCrop } from "./cropMath";
+import { BLUR_MIN_PX, CROP_MIN_PX, normalizeCrop } from "./cropMath";
 
 type Handle = "move" | "nw" | "ne" | "sw" | "se" | "n" | "s" | "e" | "w";
 
@@ -36,7 +36,7 @@ export function CropOverlay({
   onSelectOther?: (index: number) => void;
 }) {
   const blur = variant === "blur";
-  const min = blur ? 16 : 64;
+  const min = blur ? BLUR_MIN_PX : CROP_MIN_PX;
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const drag = useRef<{ handle: Handle; startX: number; startY: number; orig: CropRect } | null>(
@@ -97,7 +97,7 @@ export function CropOverlay({
         height = Math.min(height, videoHeight - y);
       }
     }
-    onChange(normalizeCrop({ x, y, width, height }, videoWidth, videoHeight));
+    onChange(normalizeCrop({ x, y, width, height }, videoWidth, videoHeight, min));
   };
   const onUp = () => {
     if (drag.current) onCommit();

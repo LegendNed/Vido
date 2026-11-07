@@ -10,7 +10,7 @@ export type SavingSettings = {
  */
 outputDir: string | null, 
 /**
- * Tokens: `{date}`, `{time}`, `{source}`, `{duration}`.
+ * Tokens: `limits().saving.filename_tokens` (`{date}`, `{game}`, ...).
  */
 filenameTemplate: string, 
 /**

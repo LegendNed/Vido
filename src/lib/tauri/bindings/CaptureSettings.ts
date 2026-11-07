@@ -17,7 +17,7 @@ monitorId: string | null, window: WindowRef | null, region: RegionRect | null,
 /**
  * Frames per second; `0` = match the display refresh rate (capped at 144).
  */
-fps: 0 | 24 | 30 | 48 | 60 | 120, scale: ScalePreset, 
+fps: number, scale: ScalePreset, 
 /**
  * Defaults to off on Windows 10, where Vido has to draw the cursor itself.
  */

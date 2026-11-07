@@ -18,17 +18,21 @@ import { useApp } from "../../stores/app";
 import { EncodeOptions } from "../export/EncodeOptions";
 import { LIMITS } from "../../lib/limits";
 
+/** Example values for the preview; a token without one shows as written. */
 function previewName(template: string): string {
   const now = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
-  const date = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-  const time = `${p(now.getHours())}-${p(now.getMinutes())}-${p(now.getSeconds())}`;
-  return template
-    .replaceAll("{date}", date)
-    .replaceAll("{time}", time)
-    .replaceAll("{source}", "Display 1")
-    .replaceAll("{game}", "Apex Legends")
-    .replaceAll("{duration}", "30s");
+  const examples: Record<string, string> = {
+    date: `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`,
+    time: `${p(now.getHours())}-${p(now.getMinutes())}-${p(now.getSeconds())}`,
+    source: "Display 1",
+    game: "Apex Legends",
+    duration: "30s",
+  };
+  return LIMITS.saving.filenameTokens.reduce(
+    (name, t) => (t in examples ? name.replaceAll(`{${t}}`, examples[t] ?? "") : name),
+    template,
+  );
 }
 
 export function SavingPage() {
@@ -116,7 +120,7 @@ export function SavingPage() {
           label="File name"
           description={
             <>
-              Tokens: {"{date} {time} {game} {source} {duration}"} · Preview:{" "}
+              Tokens: {LIMITS.saving.filenameTokens.map((t) => `{${t}}`).join(" ")} · Preview:{" "}
               <span className="mono">
                 {previewName(sv.filenameTemplate)}.{extension}
               </span>

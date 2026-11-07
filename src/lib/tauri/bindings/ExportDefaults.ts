@@ -19,7 +19,7 @@ maxBitrateKbps: number, targetSizeMb: number, audioCodec: AudioCodec, audioBitra
 /**
  * `0` = keep source frame rate.
  */
-fps: 0 | 24 | 30 | 48 | 60 | 120, 
+fps: number, 
 /**
  * Mix kept audio tracks into one (best compatibility) instead of keeping them separate.
  */

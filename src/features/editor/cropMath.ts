@@ -1,10 +1,18 @@
 import { clamp } from "../../lib/format";
 import type { CropRect } from "../../lib/tauri/types";
+import { LIMITS } from "../../lib/limits";
 
-/** Even, in-bounds, at least 64 px - matches the Rust validator. */
-export function normalizeCrop(c: CropRect, vw: number, vh: number): CropRect {
-  const width = clamp(Math.round(c.width / 2) * 2, 64, vw);
-  const height = clamp(Math.round(c.height / 2) * 2, 64, vh);
+/**
+ * Smallest crop and blur areas the editor's handles allow. Larger than the backend's
+ * minimums (`LIMITS.export.cropMinPx` / `blurMinPx`) so the handles stay usable.
+ */
+export const CROP_MIN_PX = Math.max(64, LIMITS.export.cropMinPx);
+export const BLUR_MIN_PX = Math.max(16, LIMITS.export.blurMinPx);
+
+/** Even, in-bounds and at least `min` px. */
+export function normalizeCrop(c: CropRect, vw: number, vh: number, min = CROP_MIN_PX): CropRect {
+  const width = clamp(Math.round(c.width / 2) * 2, min, vw);
+  const height = clamp(Math.round(c.height / 2) * 2, min, vh);
   const x = clamp(Math.round(c.x / 2) * 2, 0, vw - width);
   const y = clamp(Math.round(c.y / 2) * 2, 0, vh - height);
   return { x, y, width, height };

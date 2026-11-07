@@ -5,6 +5,7 @@ import { clamp, formatTime } from "../../lib/format";
 import { AudioLane, type LaneView } from "./AudioLane";
 import { token, useCanvasPaint, type Paint } from "./canvas";
 import type { Lane } from "./model";
+import { LIMITS } from "../../lib/limits";
 
 type Drag = "start" | "end" | "seek" | null;
 
@@ -77,7 +78,7 @@ export function Timeline({
     const kind = drag.current;
     if (!kind) return;
     const t = timeAt(e.clientX);
-    const minLen = Math.max(0.1, fps > 0 ? 1 / fps : 0.05);
+    const minLen = Math.max(LIMITS.export.minSelectionSecs, fps > 0 ? 1 / fps : 0);
     if (kind === "seek") onSeek(t);
     else if (kind === "start") {
       const s = Math.max(0, Math.min(t, trimEnd - minLen));

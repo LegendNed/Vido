@@ -19,6 +19,7 @@ import {
   type Vertical,
 } from "../editor/model";
 import { EncodeOptions } from "./EncodeOptions";
+import { LIMITS } from "../../lib/limits";
 
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
@@ -139,7 +140,7 @@ export function ExportPanel({
           )}
           <span className="muted small">
             {format === "gif"
-              ? "Animated GIF: 15 fps, up to 480 px, no sound, at most 30 s. Crop and blur apply."
+              ? `Animated GIF: ${LIMITS.export.gif.fps} fps, up to ${LIMITS.export.gif.maxSide} px, no sound, at most ${LIMITS.export.gif.maxSeconds} s. Crop and blur apply.`
               : state.vertical === "crop"
                 ? "For Shorts, TikTok and Reels: drag the 9:16 window over the part to keep."
                 : state.vertical === "fit"

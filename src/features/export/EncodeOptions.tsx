@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Expander } from "../../components/Expander";
 import { Field, NumberInput, Segmented, Select, Toggle } from "../../components/controls";
 import { Input } from "../../components/ui/misc";
-import { formatBitrate, parseSizeMb } from "../../lib/format";
+import { clamp, formatBitrate, parseSizeMb } from "../../lib/format";
 import {
   AUDIO_CODEC_OPTIONS,
   codecOptions,
@@ -18,6 +18,7 @@ import type { VideoCodec } from "../../lib/tauri/types";
 import { useRememberedFlag } from "../../lib/useRememberedFlag";
 import { useApp } from "../../stores/app";
 import { activePreset, presetsFor, type EncodeValues } from "./presets";
+import { LIMITS } from "../../lib/limits";
 
 /** Stream-copy state of an editor export (from its estimate). */
 export interface CopyState {
@@ -343,7 +344,8 @@ function TargetSizeInput({ mb, onCommit }: { mb: number; onCommit: (mb: number) 
       onBlur={() => {
         const parsed = parseSizeMb(text);
         if (parsed !== null) {
-          onCommit(Math.min(10000, Math.max(1, Math.round(parsed * 10) / 10)));
+          const { min, max } = LIMITS.export.targetSizeMb;
+          onCommit(clamp(Math.round(parsed * 10) / 10, min, max));
           setDraft(null);
         }
       }}

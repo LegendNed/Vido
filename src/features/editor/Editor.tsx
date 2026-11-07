@@ -17,7 +17,7 @@ import { activePreset } from "../export/presets";
 import type { LaneView } from "./AudioLane";
 import { CropBar } from "./CropBar";
 import { CropOverlay } from "./CropOverlay";
-import { aspectCrop, normalizeCrop } from "./cropMath";
+import { aspectCrop, BLUR_MIN_PX, normalizeCrop } from "./cropMath";
 import { BlurBar } from "./BlurBar";
 import { laneGains, mixWave, previewGain, previewNote } from "./lanes";
 import {
@@ -36,13 +36,13 @@ import { SaveActions } from "./SaveEdit";
 import { Timeline } from "./Timeline";
 import { useHistory } from "./useHistory";
 import { useLaneAudio } from "./useLaneAudio";
+import { LIMITS } from "../../lib/limits";
 
 /** Waveform resolution (buckets across the whole clip). */
 const WAVE_BUCKETS = 1600;
 /** Waveforms decoded at the same time (each one reads the whole file). */
 const WAVE_JOBS = 3;
 /** Most blur areas (the export allows 16). */
-const MAX_BLUR = 16;
 
 /** Loads a clip and shows the editor for it (inside the main window's editor modal). */
 export function ClipLoader({
@@ -282,10 +282,22 @@ function ClipEditor({
     [edit],
   );
   const setIn = useCallback(() => {
-    edit((d) => ({ ...d, trimStart: Math.min(Math.round(current * fps) / fps, d.trimEnd - 0.1) }));
+    edit((d) => ({
+      ...d,
+      trimStart: Math.min(
+        Math.round(current * fps) / fps,
+        d.trimEnd - LIMITS.export.minSelectionSecs,
+      ),
+    }));
   }, [edit, current, fps]);
   const setOut = useCallback(() => {
-    edit((d) => ({ ...d, trimEnd: Math.max(Math.round(current * fps) / fps, d.trimStart + 0.1) }));
+    edit((d) => ({
+      ...d,
+      trimEnd: Math.max(
+        Math.round(current * fps) / fps,
+        d.trimStart + LIMITS.export.minSelectionSecs,
+      ),
+    }));
   }, [edit, current, fps]);
 
   const setLane = useCallback(
@@ -384,6 +396,7 @@ function ClipEditor({
       },
       info.width,
       info.height,
+      BLUR_MIN_PX,
     );
     setBlurSel(s.blur.length);
     edit((d) => ({ ...d, blur: [...d.blur, box] }));
@@ -594,7 +607,7 @@ function ClipEditor({
             <BlurBar
               count={s.blur.length}
               selected={sel !== null}
-              max={MAX_BLUR}
+              max={LIMITS.export.maxBlurAreas}
               onAdd={addBlur}
               onRemove={removeBlur}
               onDone={closeBlur}

@@ -420,7 +420,6 @@ pub struct CaptureSettings {
     pub window: Option<WindowRef>,
     pub region: Option<RegionRect>,
     /// Frames per second; `0` = match the display refresh rate (capped at 144).
-    #[ts(type = "0 | 24 | 30 | 48 | 60 | 120")]
     pub fps: u32,
     pub scale: ScalePreset,
     /// Defaults to off on Windows 10, where Vido has to draw the cursor itself.
@@ -541,7 +540,7 @@ pub struct PostSaveActions {
 pub struct SavingSettings {
     /// `null` = `Videos\Vido`.
     pub output_dir: Option<String>,
-    /// Tokens: `{date}`, `{time}`, `{source}`, `{duration}`.
+    /// Tokens: `limits().saving.filename_tokens` (`{date}`, `{game}`, ...).
     pub filename_template: String,
     /// Container of instant saves (the re-encoded file uses `reencode.container`).
     pub container: Container,
@@ -579,7 +578,6 @@ pub struct ExportDefaults {
     pub audio_bitrate_kbps: u32,
     pub scale: ScalePreset,
     /// `0` = keep source frame rate.
-    #[ts(type = "0 | 24 | 30 | 48 | 60 | 120")]
     pub fps: u32,
     /// Mix kept audio tracks into one (best compatibility) instead of keeping them separate.
     pub mix_audio: bool,
@@ -957,7 +955,7 @@ impl CaptureSettings {
         check(
             l.fps.contains(&self.fps),
             "capture.fps",
-            "must be one of 24, 30, 48, 60, 120 or native",
+            format!("must be one of {} (0 = native)", fps_list()),
         )?;
         l.buffer_seconds
             .check(self.buffer_seconds, "capture.bufferSeconds")?;
@@ -1194,6 +1192,12 @@ impl HotkeySettings {
     }
 }
 
+/// The allowed frame rates, for messages ("0, 24, 30, ...").
+fn fps_list() -> String {
+    let l = &limits().capture.fps;
+    l.iter().map(u32::to_string).collect::<Vec<_>>().join(", ")
+}
+
 /// Validates a filename template: non-empty, known tokens only, no path characters.
 pub fn validate_filename_template(t: &str) -> AppResult<()> {
     let field = "saving.filenameTemplate";
@@ -1220,7 +1224,14 @@ pub fn validate_filename_template(t: &str) -> AppResult<()> {
             limits().saving.filename_tokens.iter().any(|t| t == token),
             field,
             format!(
-                "unknown token {{{token}}}; use {{date}}, {{time}}, {{game}}, {{source}} or {{duration}}"
+                "unknown token {{{token}}}; use {}",
+                limits()
+                    .saving
+                    .filename_tokens
+                    .iter()
+                    .map(|t| format!("{{{t}}}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
         )?;
         rest = &after[end + 1..];
@@ -1289,7 +1300,7 @@ impl ExportDefaults {
         check(
             limits().capture.fps.contains(&self.fps),
             &f("fps"),
-            "must be one of 24, 30, 48, 60, 120 or source",
+            format!("must be one of {} (0 = source)", fps_list()),
         )?;
         check(
             self.container.supports(self.video_codec, self.audio_codec),
