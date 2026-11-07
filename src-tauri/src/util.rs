@@ -191,6 +191,16 @@ mod tests {
     }
 
     #[test]
+    fn renders_every_configured_token() {
+        // Settings accept every token in limits.json; each must become text.
+        let now = Local.with_ymd_and_hms(2026, 10, 18, 14, 32, 5).unwrap();
+        for t in &crate::limits::limits().saving.filename_tokens {
+            let name = render_filename(&format!("a{{{t}}}b"), now, "Display 1", Some("Game"), 30);
+            assert!(!name.contains('{'), "{{{t}}} is not rendered: {name}");
+        }
+    }
+
+    #[test]
     fn renders_default_template() {
         let now = Local.with_ymd_and_hms(2026, 10, 18, 14, 32, 5).unwrap();
         assert_eq!(
