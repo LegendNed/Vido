@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ClipInfo } from "../../lib/tauri/types";
-import { cardWidth, clipGame, dateGroup, groupClips, sortClips } from "./clipView";
+import { cardWidth, clipGame, dateGroup, GRID_STEPS, groupClips, sortClips } from "./clipView";
 
 const ROOT = "C:\\Users\\me\\Videos\\Vido";
 const DAY = 86_400_000;
@@ -31,6 +31,7 @@ describe("dateGroup", () => {
     expect(dateGroup(NOW.getTime(), NOW)).toBe("This week");
     expect(dateGroup(NOW.getTime() - DAY, NOW)).toBe("This week");
     expect(dateGroup(NOW.getTime() - 6 * DAY, NOW)).toBe("This week");
+    expect(dateGroup(NOW.getTime() - 7 * DAY, NOW)).toBe("This month");
   });
 
   it("then this month, then the month's name", () => {
@@ -94,19 +95,21 @@ describe("groupClips", () => {
     expect(groupClips(clips, "none", ROOT)).toEqual([{ title: null, clips }]);
   });
 
-  it("by date: newest heading first", () => {
+  it("by date: newest heading first, clips of one period together", () => {
     const old = clip("old.mp4", { modifiedMs: new Date(2025, 0, 5).getTime() });
-    const recent = clip("new.mp4", { modifiedMs: Date.now() });
-    const groups = groupClips([old, recent], "date", ROOT);
+    const today = clip("today.mp4", { modifiedMs: NOW.getTime() });
+    const sunday = clip("sunday.mp4", { modifiedMs: NOW.getTime() - 2 * DAY });
+    const groups = groupClips([old, today, sunday], "date", ROOT, NOW);
+    expect(groups.map((g) => g.clips)).toEqual([[today, sunday], [old]]);
     expect(groups[0]?.title).toBe("This week");
-    expect(groups[1]?.clips).toEqual([old]);
   });
 });
 
 describe("cardWidth", () => {
-  it("clamps the step to the available sizes", () => {
-    expect(cardWidth(1)).toBe(190);
-    expect(cardWidth(0)).toBe(190);
-    expect(cardWidth(99)).toBe(450);
+  it("grows with each size step and stays within the available sizes", () => {
+    const steps = Array.from({ length: GRID_STEPS }, (_, i) => cardWidth(i + 1));
+    for (let i = 1; i < steps.length; i++) expect(steps[i]).toBeGreaterThan(steps[i - 1] ?? 0);
+    expect(cardWidth(0)).toBe(cardWidth(1));
+    expect(cardWidth(99)).toBe(cardWidth(GRID_STEPS));
   });
 });

@@ -108,6 +108,7 @@ export function groupClips(
   clips: ClipInfo[],
   by: ClipGrouping,
   root: string | undefined,
+  now = new Date(),
 ): { title: string | null; clips: ClipInfo[] }[] {
   if (by === "none") return [{ title: null, clips }];
   if (by === "game") {
@@ -125,7 +126,7 @@ export function groupClips(
   }
   const groups = new Map<string, { clips: ClipInfo[]; newest: number }>();
   for (const c of clips) {
-    const title = dateGroup(c.modifiedMs);
+    const title = dateGroup(c.modifiedMs, now);
     const g = groups.get(title);
     if (g) {
       g.clips.push(c);

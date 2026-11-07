@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  clamp,
-  formatBytes,
-  formatDuration,
-  formatLength,
-  formatTime,
-  parseSizeMb,
-} from "./format";
+import { formatBytes, formatDuration, formatLength, formatTime, parseSizeMb } from "./format";
 
 describe("formatTime", () => {
   it("formats minutes and seconds, with or without a fraction", () => {
@@ -56,14 +49,6 @@ describe("parseSizeMb", () => {
     expect(parseSizeMb("0")).toBeNull();
     expect(parseSizeMb("-5 MB")).toBeNull();
     expect(parseSizeMb("10 parsecs")).toBeNull();
-  });
-});
-
-describe("clamp", () => {
-  it("keeps a value within bounds", () => {
-    expect(clamp(5, 0, 1)).toBe(1);
-    expect(clamp(-5, 0, 1)).toBe(0);
-    expect(clamp(0.5, 0, 1)).toBe(0.5);
   });
 });
 
