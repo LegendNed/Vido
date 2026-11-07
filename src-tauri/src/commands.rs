@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use ts_rs::TS;
@@ -153,44 +152,14 @@ pub fn get_settings(state: AppStateRef<'_>) -> Settings {
     state.settings.get()
 }
 
-/// Validates, persists and applies new settings (hotkeys, autostart, HUD,
-/// logging, capture restart when needed). A new or changed post-save command
-/// needs the user's yes in a native dialog first, whichever command sent it
-/// (settings page, first-run setup, ...).
-pub fn apply_settings_change(app: &AppHandle, mut new: Settings) -> AppResult<Settings> {
+/// Validates, saves and applies new settings (see [`crate::effects`]). A new or
+/// changed post-save command needs the user's yes in a native dialog first,
+/// whichever command sent it (settings page, first-run setup, ...).
+fn apply_settings_change(app: &AppHandle, mut new: Settings) -> AppResult<Settings> {
     let state = app.state::<AppState>();
     confirm_run_command(app, &state.settings.get(), &mut new);
     let old = state.settings.replace(new.clone())?;
-    if old.advanced.log_level != new.advanced.log_level {
-        crate::logging::set_level(new.advanced.log_level);
-    }
-    if old.hotkeys != new.hotkeys {
-        let statuses = app.state::<HotkeyManager>().apply(app, &new.hotkeys);
-        for s in statuses.iter().filter(|s| s.error.is_some()) {
-            tracing::warn!("hotkey {:?}: {:?}", s.action, s.error);
-        }
-    }
-    if old.general.start_with_windows != new.general.start_with_windows {
-        let al = app.autolaunch();
-        let r = if new.general.start_with_windows {
-            al.enable()
-        } else {
-            al.disable()
-        };
-        if let Err(e) = r {
-            tracing::warn!("autostart: {e}");
-        }
-    }
-    if old.general.hud != new.general.hud {
-        ui::sync_hud(app, &new);
-    }
-    if old.saving.output_dir != new.saving.output_dir {
-        let dir = state.output_dir();
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = app.asset_protocol_scope().allow_directory(&dir, true);
-        events::emit(app, events::CLIPS_CHANGED, ());
-    }
-    state.engine.apply_settings(&new);
+    crate::effects::apply(app, Some(&old), &new);
     events::emit(app, events::SETTINGS_CHANGED, new.clone());
     Ok(new)
 }
@@ -220,9 +189,14 @@ pub async fn complete_first_run(app: AppHandle, settings: Settings) -> AppResult
             first_run_completed: true,
             ..settings
         };
-        apply_settings_change(&app, s)?;
+        let s = apply_settings_change(&app, s)?;
         let state = app.state::<AppState>();
-        state.engine.start()
+        if s.capture.buffer_only_in_games {
+            // Starts when a game does.
+            Ok(state.engine.status())
+        } else {
+            state.engine.start()
+        }
     })
     .await
 }
@@ -327,13 +301,8 @@ pub async fn save_clip(app: AppHandle) -> AppResult<ClipInfo> {
 #[tauri::command]
 pub async fn toggle_recording(app: AppHandle) -> AppResult<BufferStatus> {
     blocking(move || {
-        let state = app.state::<AppState>();
-        let game = crate::actions::game_now(&state);
-        if let Some(path) = state.engine.toggle_recording(game.as_deref())? {
-            state.clips.set_last_saved(&path);
-            events::emit(&app, events::CLIPS_CHANGED, ());
-        }
-        Ok(state.engine.status())
+        crate::actions::toggle_recording_now(&app)?;
+        Ok(app.state::<AppState>().engine.status())
     })
     .await
 }
@@ -849,4 +818,104 @@ pub async fn set_capture_region(app: AppHandle, region: RegionRect) -> AppResult
         apply_settings_change(&app, s)
     })
     .await
+}
+
+/// Every command the webview can call. `src/lib/tauri/commands.ts` wraps each one
+/// (a test checks the two lists match).
+pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        get_app_info,
+        crate::update::take_update_notice,
+        get_settings,
+        update_settings,
+        reset_settings,
+        complete_first_run,
+        list_displays,
+        list_windows,
+        list_audio_devices,
+        get_encoder_capabilities,
+        start_buffer,
+        stop_buffer,
+        pause_buffer,
+        resume_buffer,
+        get_buffer_status,
+        save_clip,
+        toggle_recording,
+        set_meters_enabled,
+        list_clips,
+        get_clip_details,
+        delete_clip,
+        reveal_clip,
+        open_clip_external,
+        copy_clip,
+        get_waveform,
+        recommend_quality,
+        prepare_audio_preview,
+        take_screenshot,
+        estimate_export,
+        cancel_export,
+        save_edit,
+        pick_folder,
+        get_current_game,
+        set_favorite,
+        rename_clip,
+        export_audio_tracks,
+        get_disk_space,
+        drag_clip,
+        check_for_updates,
+        get_pending_update,
+        install_update,
+        open_release_page,
+        pick_sound_file,
+        preview_save_sound,
+        pick_export_path,
+        open_folder,
+        get_hotkey_status,
+        set_hotkeys_suspended,
+        preview_hud,
+        open_region_picker,
+        close_region_picker,
+        set_capture_region,
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    /// The commands registered in [`super::handler`].
+    fn registered() -> BTreeSet<String> {
+        let src = include_str!("commands.rs");
+        let start = src.find("tauri::generate_handler![").expect("handler list");
+        let end = start + src[start..].find(']').expect("end of handler list");
+        src[start + "tauri::generate_handler![".len()..end]
+            .split(',')
+            .map(|s| s.trim().rsplit("::").next().unwrap_or("").to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    }
+
+    /// The commands `src/lib/tauri/commands.ts` calls.
+    fn wrapped() -> BTreeSet<String> {
+        let ts = include_str!("../../src/lib/tauri/commands.ts");
+        ts.split("invoke<")
+            .skip(1)
+            .filter_map(|rest| {
+                let name = rest.split_once("(\"")?.1;
+                Some(name.split('"').next()?.to_string())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_command_is_wrapped_for_the_frontend_and_back() {
+        let (reg, ts) = (registered(), wrapped());
+        assert!(reg.len() > 10, "parsed {} commands", reg.len());
+        let missing: Vec<_> = reg.difference(&ts).collect();
+        let unknown: Vec<_> = ts.difference(&reg).collect();
+        assert!(
+            missing.is_empty() && unknown.is_empty(),
+            "registered but not in commands.ts: {missing:?}; in commands.ts but not registered: {unknown:?}"
+        );
+    }
 }

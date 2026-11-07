@@ -9,6 +9,7 @@ pub mod buffer;
 pub mod capture;
 pub mod clips;
 pub mod commands;
+pub mod effects;
 pub mod encode;
 pub mod engine;
 pub mod error;
@@ -32,22 +33,19 @@ pub mod util;
 pub mod win;
 
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use parking_lot::Mutex;
 use tauri::{Manager, RunEvent};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_autostart::MacosLauncher;
 
 use crate::audio::wasapi::{DeviceEvent, DeviceWatcher};
 use crate::clips::ClipLibrary;
 use crate::encode::CapabilityCache;
 use crate::engine::Engine;
-use crate::events::ToastKind;
-use crate::export::manager::{ExportEvent, ExportManager};
+use crate::export::manager::ExportManager;
 use crate::hotkeys::HotkeyManager;
 use crate::paths::AppPaths;
 use crate::settings::store::SettingsStore;
-use crate::settings::LogLevel;
 use crate::state::AppState;
 
 fn fatal(msg: &str) {
@@ -61,181 +59,6 @@ fn fatal(msg: &str) {
             &HSTRING::from("Vido"),
             MB_OK | MB_ICONERROR,
         );
-    }
-}
-
-fn export_events(app: tauri::AppHandle) -> crate::export::manager::EventSink {
-    Arc::new(move |ev| match ev {
-        ExportEvent::Progress(p) => events::emit(&app, events::EXPORT_PROGRESS, p),
-        ExportEvent::Completed { result: r, toast } => {
-            if toast {
-                events::toast(&app, ToastKind::Saved, "Export finished");
-            }
-            if let Some(state) = app.try_state::<AppState>() {
-                state.clips.invalidate(std::path::Path::new(&r.output_path));
-            }
-            events::emit(&app, events::EXPORT_COMPLETED, r);
-            events::emit(&app, events::CLIPS_CHANGED, ());
-        }
-        ExportEvent::Failed(f) => {
-            events::emit(&app, events::EXPORT_FAILED, f);
-            // A failed "Save & override" may already have recycled the original.
-            events::emit(&app, events::CLIPS_CHANGED, ());
-        }
-    })
-}
-
-/// Refreshes the clip lists when files in the clips folder are added, removed or
-/// renamed (Explorer, another app). Rechecks the folder setting every few seconds
-/// so a new folder is picked up.
-fn watch_output_dir(app: &tauri::AppHandle) {
-    use std::time::Duration;
-    use windows::core::HSTRING;
-    use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
-    use windows::Win32::Storage::FileSystem::{
-        FindCloseChangeNotification, FindFirstChangeNotificationW, FindNextChangeNotification,
-        FILE_NOTIFY_CHANGE_DIR_NAME, FILE_NOTIFY_CHANGE_FILE_NAME,
-    };
-    use windows::Win32::System::Threading::WaitForSingleObject;
-
-    let Some(state) = app.try_state::<AppState>() else {
-        return;
-    };
-    loop {
-        let dir = state.output_dir();
-        let handle = unsafe {
-            FindFirstChangeNotificationW(
-                &HSTRING::from(dir.as_os_str()),
-                // Game folders too.
-                true,
-                FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME,
-            )
-        };
-        let Ok(handle) = handle else {
-            // Missing folder: it is created on the next save.
-            std::thread::sleep(Duration::from_secs(5));
-            continue;
-        };
-        while state.output_dir() == dir {
-            let r = unsafe { WaitForSingleObject(handle, 3000) };
-            if r == WAIT_TIMEOUT {
-                continue;
-            }
-            if r != WAIT_OBJECT_0 {
-                break;
-            }
-            // Let a burst of changes (a save, a multi-file delete) settle, then
-            // drop the ones recorded meanwhile: one refresh covers them all.
-            std::thread::sleep(Duration::from_millis(400));
-            let mut ok = true;
-            loop {
-                if unsafe { FindNextChangeNotification(handle) }.is_err() {
-                    ok = false;
-                    break;
-                }
-                if unsafe { WaitForSingleObject(handle, 0) } != WAIT_OBJECT_0 {
-                    break;
-                }
-            }
-            events::emit(app, events::CLIPS_CHANGED, ());
-            if !ok {
-                break;
-            }
-        }
-        unsafe {
-            let _ = FindCloseChangeNotification(handle);
-        }
-    }
-}
-
-/// "Only buffer while a game runs": starts the buffer when a game runs and stops
-/// it a minute after the game closes, whoever started it. Stopping it by hand
-/// while a game runs keeps it stopped until that game closes.
-#[derive(Default)]
-struct GameBuffer {
-    /// When the game was last seen running.
-    last_seen: Option<Instant>,
-    /// When the option was found on (a buffer already running then gets a minute too).
-    since: Option<Instant>,
-    /// The buffer was running at the last tick.
-    was_running: bool,
-    /// Stopped by hand during this game: not restarted until it closes.
-    held: bool,
-}
-
-#[derive(Debug, PartialEq)]
-enum BufferAction {
-    Start,
-    Stop,
-}
-
-impl GameBuffer {
-    /// How long the buffer keeps running after the game closes (to save the end).
-    const LINGER: Duration = Duration::from_secs(60);
-
-    fn tick(&mut self, state: &AppState) {
-        use crate::engine::BufferState;
-        let s = state.settings.get();
-        if !s.capture.buffer_only_in_games || !s.first_run_completed {
-            *self = Self::default();
-            return;
-        }
-        let stopped = state.engine.status().state == BufferState::Stopped;
-        let action = self.decide(
-            Instant::now(),
-            games::game_running(),
-            stopped,
-            state.engine.is_recording(),
-        );
-        match action {
-            // Low on space: the engine shows why; try again on the next tick.
-            Some(BufferAction::Start) if state.engine.low_disk().is_some() => {
-                self.was_running = false;
-            }
-            Some(BufferAction::Start) => match state.engine.start() {
-                Ok(_) => tracing::info!("game running: buffer started"),
-                Err(e) => {
-                    tracing::warn!("buffer did not start: {}", e.message);
-                    // Not a stop by hand.
-                    self.was_running = false;
-                }
-            },
-            Some(BufferAction::Stop) => {
-                tracing::info!("no game for a minute: buffer stopped");
-                state.engine.stop();
-            }
-            None => {}
-        }
-    }
-
-    fn decide(
-        &mut self,
-        now: Instant,
-        game: bool,
-        stopped: bool,
-        recording: bool,
-    ) -> Option<BufferAction> {
-        let since = *self.since.get_or_insert(now);
-        let stopped_by_hand = self.was_running && stopped;
-        self.was_running = !stopped;
-        if game {
-            self.last_seen = Some(now);
-            if stopped_by_hand {
-                self.held = true;
-            }
-            if stopped && !self.held {
-                self.was_running = true;
-                return Some(BufferAction::Start);
-            }
-            return None;
-        }
-        self.held = false;
-        let idle_from = self.last_seen.map_or(since, |t| t.max(since));
-        if !stopped && !recording && now.duration_since(idle_from) >= Self::LINGER {
-            self.was_running = false;
-            return Some(BufferAction::Stop);
-        }
-        None
     }
 }
 
@@ -256,13 +79,14 @@ fn setup(
         settings.clone(),
     );
     let clips = ClipLibrary::new(paths.thumbs_dir());
-    let exports = ExportManager::new(caps.clone(), export_events(handle.clone()));
-    let output_dir = paths.output_dir(&settings);
-    let _ = std::fs::create_dir_all(&output_dir);
+    let exports = ExportManager::new(caps.clone(), actions::export_events(handle.clone()));
+    // Thumbnails and audio previews always live here (see `AppPaths::thumbs_dir`).
     let scope = app.asset_protocol_scope();
-    let _ = scope.allow_directory(&output_dir, true);
-    let _ = scope.allow_directory(paths.thumbs_dir(), true);
-    let _ = scope.allow_directory(paths.preview_dir(), true);
+    for dir in [paths.thumbs_dir(), paths.preview_dir()] {
+        if let Err(e) = scope.allow_directory(&dir, true) {
+            tracing::warn!("cannot allow {} in the webview: {e}", dir.display());
+        }
+    }
 
     let favorites_file = paths.data_dir.join("library.json");
     app.manage(AppState {
@@ -293,25 +117,7 @@ fn setup(
     actions::recover_staged(&handle.state::<AppState>());
 
     tray::create(&handle)?;
-
-    for s in handle
-        .state::<HotkeyManager>()
-        .apply(&handle, &settings.hotkeys)
-    {
-        if let Some(e) = s.error {
-            tracing::warn!("hotkey {:?} ({:?}): {e}", s.action, s.accelerator);
-        }
-    }
-
-    // Keep the autostart entry in sync with the setting.
-    let al = handle.autolaunch();
-    if al.is_enabled().unwrap_or(false) != settings.general.start_with_windows {
-        let _ = if settings.general.start_with_windows {
-            al.enable()
-        } else {
-            al.disable()
-        };
-    }
+    effects::apply(&handle, None, &settings);
 
     // Audio device hot-plug / default changes. The watcher lives on its own MTA
     // thread: the main thread must stay STA (the window library needs OLE there).
@@ -344,29 +150,22 @@ fn setup(
             }
         })?;
 
-    // Remembers the game in the foreground (clips go into per-game folders).
+    // Remembers the game in the foreground (clips go into per-game folders) while
+    // the buffer runs, and tells the window which game a clip would be filed under.
     {
         let h2 = handle.clone();
         let h3 = handle.clone();
         let shown: Mutex<Option<String>> = Mutex::new(None);
-        let active = move || {
-            h3.try_state::<AppState>().is_some_and(|s| {
-                s.settings.get().capture.buffer_only_in_games
-                    || s.engine.status().state != crate::engine::BufferState::Stopped
-            })
-        };
-        let auto = Mutex::new(GameBuffer::default());
         games::start_sampler(
             &handle.state::<AppState>().paths.data_dir,
-            active,
+            move || {
+                h3.try_state::<AppState>()
+                    .is_some_and(|s| s.engine.status().state != engine::BufferState::Stopped)
+            },
             move || {
                 let Some(state) = h2.try_state::<AppState>() else {
                     return;
                 };
-                if let Some(why) = state.engine.check_disk() {
-                    events::toast(&h2, ToastKind::Error, format!("Buffer stopped: {why}"));
-                }
-                auto.lock().tick(&state);
                 let game = actions::game_playing(&state);
                 let mut last = shown.lock();
                 if *last != game {
@@ -378,16 +177,7 @@ fn setup(
         );
     }
 
-    // Files added, deleted or renamed in the clips folder outside Vido.
-    {
-        let h2 = handle.clone();
-        std::thread::Builder::new()
-            .name("vido-clip-watch".into())
-            .spawn(move || loop {
-                crate::util::catch_panic("clips folder watch", || watch_output_dir(&h2));
-                std::thread::sleep(std::time::Duration::from_secs(5));
-            })?;
-    }
+    clips::watch::start(&handle)?;
 
     // Light/dark mode, read before the first window so it starts with the right
     // background.
@@ -402,7 +192,6 @@ fn setup(
     if show_window {
         ui::show_main(&handle, None);
     }
-    ui::sync_hud(&handle, &settings);
 
     // Probe encoders off the UI thread, then start buffering.
     std::thread::Builder::new()
@@ -416,10 +205,7 @@ fn setup(
                 c.best_av1,
                 c.gpus
             );
-            // With "only while a game runs", the game watcher starts it instead.
-            let at_launch =
-                settings.general.start_buffer_on_launch && !settings.capture.buffer_only_in_games;
-            if settings.first_run_completed && at_launch {
+            if settings.starts_buffer_on_launch() {
                 if let Err(e) = engine.start() {
                     tracing::warn!("buffer did not start: {}", e.message);
                 }
@@ -468,10 +254,6 @@ pub fn run() {
     for n in &notes {
         tracing::warn!("{n}");
     }
-    av::init_logging(matches!(
-        settings.advanced.log_level,
-        LogLevel::Debug | LogLevel::Trace
-    ));
     let start_hidden = std::env::args().any(|a| a == "--minimized");
 
     let app = tauri::Builder::default()
@@ -492,60 +274,7 @@ pub fn run() {
             Some(vec!["--minimized"]),
         ))
         .manage(HotkeyManager::default())
-        .invoke_handler(tauri::generate_handler![
-            commands::get_app_info,
-            update::take_update_notice,
-            commands::get_settings,
-            commands::update_settings,
-            commands::reset_settings,
-            commands::complete_first_run,
-            commands::list_displays,
-            commands::list_windows,
-            commands::list_audio_devices,
-            commands::get_encoder_capabilities,
-            commands::start_buffer,
-            commands::stop_buffer,
-            commands::pause_buffer,
-            commands::resume_buffer,
-            commands::get_buffer_status,
-            commands::save_clip,
-            commands::toggle_recording,
-            commands::set_meters_enabled,
-            commands::list_clips,
-            commands::get_clip_details,
-            commands::delete_clip,
-            commands::reveal_clip,
-            commands::open_clip_external,
-            commands::copy_clip,
-            commands::get_waveform,
-            commands::recommend_quality,
-            commands::prepare_audio_preview,
-            commands::take_screenshot,
-            commands::estimate_export,
-            commands::cancel_export,
-            commands::save_edit,
-            commands::pick_folder,
-            commands::get_current_game,
-            commands::set_favorite,
-            commands::rename_clip,
-            commands::export_audio_tracks,
-            commands::get_disk_space,
-            commands::drag_clip,
-            commands::check_for_updates,
-            commands::get_pending_update,
-            commands::install_update,
-            commands::open_release_page,
-            commands::pick_sound_file,
-            commands::preview_save_sound,
-            commands::pick_export_path,
-            commands::open_folder,
-            commands::get_hotkey_status,
-            commands::set_hotkeys_suspended,
-            commands::preview_hud,
-            commands::open_region_picker,
-            commands::close_region_picker,
-            commands::set_capture_region,
-        ])
+        .invoke_handler(commands::handler())
         .setup(move |app| setup(app, paths, store, start_hidden))
         .build(tauri::generate_context!());
 
@@ -561,63 +290,9 @@ pub fn run() {
         // Keep running in the tray when the last window closes.
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
         RunEvent::Exit => {
-            if let Some(s) = app.try_state::<AppState>() {
-                s.exports.cancel_all();
-                s.engine.shutdown();
-            }
+            actions::shutdown(app);
             tracing::info!("Vido exited");
         }
         _ => {}
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const TICK: Duration = Duration::from_secs(3);
-
-    #[test]
-    fn game_buffer_stops_a_buffer_it_did_not_start() {
-        let mut g = GameBuffer::default();
-        let t0 = Instant::now();
-        // Option turned on while buffering on the desktop: a minute's grace, then stop.
-        assert_eq!(g.decide(t0, false, false, false), None);
-        assert_eq!(g.decide(t0 + TICK, false, false, false), None);
-        assert_eq!(
-            g.decide(t0 + GameBuffer::LINGER, false, false, false),
-            Some(BufferAction::Stop)
-        );
-        // A game starts: buffer on; it closes: off a minute later, not while recording.
-        let t1 = t0 + Duration::from_secs(120);
-        assert_eq!(g.decide(t1, true, true, false), Some(BufferAction::Start));
-        assert_eq!(g.decide(t1 + TICK, true, false, false), None);
-        let closed = t1 + 2 * TICK;
-        assert_eq!(g.decide(closed, false, false, false), None);
-        assert_eq!(
-            g.decide(closed + GameBuffer::LINGER, false, false, true),
-            None
-        );
-        assert_eq!(
-            g.decide(closed + GameBuffer::LINGER + TICK, false, false, false),
-            Some(BufferAction::Stop)
-        );
-    }
-
-    #[test]
-    fn game_buffer_respects_a_manual_stop_until_the_game_closes() {
-        let mut g = GameBuffer::default();
-        let t0 = Instant::now();
-        assert_eq!(g.decide(t0, true, true, false), Some(BufferAction::Start));
-        assert_eq!(g.decide(t0 + TICK, true, false, false), None);
-        // Stopped by hand while playing: stays stopped.
-        assert_eq!(g.decide(t0 + 2 * TICK, true, true, false), None);
-        assert_eq!(g.decide(t0 + 3 * TICK, true, true, false), None);
-        // The game closes, the next one starts the buffer again.
-        assert_eq!(g.decide(t0 + 4 * TICK, false, true, false), None);
-        assert_eq!(
-            g.decide(t0 + 5 * TICK, true, true, false),
-            Some(BufferAction::Start)
-        );
-    }
 }

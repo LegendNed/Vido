@@ -40,7 +40,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::engine::{BufferState, BufferStatus};
 use crate::events::ToastKind;
-use crate::settings::{HudPosition, HudSize};
+use crate::settings::{HudPosition, HudSettings, HudSize};
 
 const WM_REDRAW: u32 = WM_APP + 1;
 const TOAST_TIMER: usize = 1;
@@ -139,15 +139,15 @@ fn hud() -> &'static Hud {
 
 /// Applies the HUD settings; the window thread starts the first time anything
 /// (overlay or popups) is on.
-pub fn configure(overlay: bool, popup: bool, position: HudPosition, size: HudSize) {
+pub fn configure(h: &HudSettings) {
     {
         let mut m = hud().model.lock();
-        m.overlay = overlay;
-        m.popup = popup;
-        m.position = position;
-        m.size = size;
+        m.overlay = h.overlay;
+        m.popup = h.clip_popup;
+        m.position = h.position;
+        m.size = h.size;
     }
-    if overlay || popup {
+    if h.overlay || h.clip_popup {
         ensure_started();
     }
     redraw();

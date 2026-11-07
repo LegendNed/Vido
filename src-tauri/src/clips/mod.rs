@@ -1,6 +1,8 @@
 //! Clip library: scans the output folder, caches probe results and generates
 //! thumbnails in the background.
 
+pub mod watch;
+
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};

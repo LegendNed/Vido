@@ -156,6 +156,21 @@ pub fn start_checks(app: &AppHandle) {
         });
 }
 
+/// Checks once, now (when checking is turned on: the regular checks may be hours away).
+pub fn check_now(app: &AppHandle) {
+    let app = app.clone();
+    let _ = std::thread::Builder::new()
+        .name("vido-update-check".into())
+        .spawn(move || {
+            let checked = crate::util::catch_panic("update check", || {
+                tauri::async_runtime::block_on(check(&app))
+            });
+            if let Some(Err(e)) = checked {
+                tracing::info!("{}", e.message);
+            }
+        });
+}
+
 fn staging_dir(app: &AppHandle) -> PathBuf {
     let state = app.state::<AppState>();
     state.paths.update_dir(&state.settings.get())
@@ -261,12 +276,13 @@ fn apply(app: &AppHandle, update: &Update, bytes: &[u8]) -> AppResult<()> {
     let state = app.state::<AppState>();
     tracing::info!("installing update {}", update.version);
     // The restarted copy reads this to open its window and say the update worked.
-    let _ = std::fs::write(
+    if let Err(e) = std::fs::write(
         state.paths.data_dir.join(UPDATED_MARKER),
         env!("CARGO_PKG_VERSION"),
-    );
-    crate::ui::save_window_placement(app);
-    state.engine.shutdown();
+    ) {
+        tracing::warn!("cannot write the update marker: {e}");
+    }
+    crate::actions::shutdown(app);
     if state.paths.portable {
         swap_portable_files(bytes, &state.paths.exe_dir)?;
         restart_later(&state.paths.exe_dir.join("vido.exe"));

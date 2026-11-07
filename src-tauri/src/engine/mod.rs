@@ -2,6 +2,7 @@
 //! engine + buffer epoch), saving, manual recording and a supervisor that
 //! reports problems and recovers from lost sources.
 
+mod game_buffer;
 pub mod recording;
 
 use std::collections::HashSet;
@@ -376,7 +377,35 @@ impl Engine {
             .name("vido-supervisor".into())
             .spawn(move || sup.supervise())
             .expect("spawn supervisor");
+        let house = engine.clone();
+        std::thread::Builder::new()
+            .name("vido-housekeeping".into())
+            .spawn(move || house.housekeeping())
+            .expect("spawn housekeeping");
         engine
+    }
+
+    /// Every few seconds: stops the buffer when the disk runs low, and starts or
+    /// stops it for "Only buffer while a game runs". Its own thread, because
+    /// starting the buffer can take a while and the supervisor must keep ticking.
+    fn housekeeping(&self) {
+        let mut games = game_buffer::GameBuffer::default();
+        loop {
+            std::thread::sleep(Duration::from_secs(3));
+            if self.inner.shutting_down.load(Ordering::SeqCst) {
+                return;
+            }
+            crate::util::catch_panic("engine housekeeping", || {
+                if let Some(why) = self.check_disk() {
+                    events::toast(
+                        &self.inner.app,
+                        events::ToastKind::Error,
+                        format!("Buffer stopped: {why}"),
+                    );
+                }
+                games.tick(self);
+            });
+        }
     }
 
     /// Why the buffer can't run for lack of space: less than `MIN_FREE_BYTES` on

@@ -897,6 +897,14 @@ fn check_folder(p: &Option<String>, field: &str) -> AppResult<()> {
 }
 
 impl Settings {
+    /// Whether the buffer starts when Vido does. With "Only buffer while a game
+    /// runs" the engine starts it when a game does instead.
+    pub fn starts_buffer_on_launch(&self) -> bool {
+        self.first_run_completed
+            && self.general.start_buffer_on_launch
+            && !self.capture.buffer_only_in_games
+    }
+
     /// Validates everything; returns the first problem with its field path.
     pub fn validate(&self) -> AppResult<()> {
         self.capture.validate()?;

@@ -12,7 +12,6 @@ use tauri::{
 
 use crate::capture::DisplayInfo;
 use crate::events::{self, EditorOpen, Navigate};
-use crate::settings::Settings;
 use crate::state::AppState;
 
 pub const MAIN: &str = "main";
@@ -270,11 +269,6 @@ fn exclude_from_capture(w: &WebviewWindow) {
 }
 
 /// Shows/hides/repositions the HUD according to settings (drawn natively, see `hud`).
-pub fn sync_hud(_app: &AppHandle, s: &Settings) {
-    let h = &s.general.hud;
-    crate::hud::configure(h.overlay, h.clip_popup, h.position, h.size);
-}
-
 /// Full-screen transparent overlay on one display for dragging a capture region.
 pub fn open_region_picker(app: &AppHandle, display: &DisplayInfo) {
     if let Some(w) = app.get_webview_window(REGION) {

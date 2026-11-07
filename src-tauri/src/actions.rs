@@ -467,25 +467,31 @@ pub fn toggle_pause(app: &AppHandle) {
     });
 }
 
+/// Starts or stops a manual recording (hotkey and tray), in the background.
 pub fn toggle_recording(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        let Some(state) = app.try_state::<AppState>() else {
-            return;
-        };
-        match state.engine.toggle_recording(game_now(&state).as_deref()) {
-            Ok(None) => events::toast(&app, ToastKind::Recording, "Recording…"),
-            Ok(Some(path)) => {
-                state.clips.set_last_saved(&path);
-                events::toast(&app, ToastKind::Saved, "Recording saved");
-                if let Ok(info) = state.clips.info(&path) {
-                    events::emit(&app, events::CLIP_SAVED, info);
-                }
-                events::emit(&app, events::CLIPS_CHANGED, ());
-            }
-            Err(e) => report_error(&app, "recording-failed", &e),
+        if let Err(e) = toggle_recording_now(&app) {
+            report_error(&app, "recording-failed", &e);
         }
     });
+}
+
+/// Starts or stops a manual recording, with its toast and clip events.
+pub fn toggle_recording_now(app: &AppHandle) -> AppResult<()> {
+    let state = app.state::<AppState>();
+    match state.engine.toggle_recording(game_now(&state).as_deref())? {
+        None => events::toast(app, ToastKind::Recording, "Recording…"),
+        Some(path) => {
+            state.clips.set_last_saved(&path);
+            events::toast(app, ToastKind::Saved, "Recording saved");
+            if let Ok(info) = state.clips.info(&path) {
+                events::emit(app, events::CLIP_SAVED, info);
+            }
+            events::emit(app, events::CLIPS_CHANGED, ());
+        }
+    }
+    Ok(())
 }
 
 fn last_clip(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -521,12 +527,43 @@ pub fn open_clips_folder(app: &AppHandle) {
 }
 
 pub fn quit(app: &AppHandle) {
+    shutdown(app);
+    app.exit(0);
+}
+
+/// Saves the window placement and stops exports and the engine. Runs on quit, on
+/// every exit (`RunEvent::Exit`) and before an update installs; calling it again
+/// is harmless.
+pub fn shutdown(app: &AppHandle) {
     crate::ui::save_window_placement(app);
     if let Some(state) = app.try_state::<AppState>() {
         state.exports.cancel_all();
         state.engine.shutdown();
     }
-    app.exit(0);
+}
+
+/// Turns export jobs' outcomes into events for the UI (and keeps the clip cache
+/// current: an export may have replaced a clip).
+pub fn export_events(app: AppHandle) -> crate::export::manager::EventSink {
+    use crate::export::manager::ExportEvent;
+    std::sync::Arc::new(move |ev| match ev {
+        ExportEvent::Progress(p) => events::emit(&app, events::EXPORT_PROGRESS, p),
+        ExportEvent::Completed { result: r, toast } => {
+            if toast {
+                events::toast(&app, ToastKind::Saved, "Export finished");
+            }
+            if let Some(state) = app.try_state::<AppState>() {
+                state.clips.invalidate(Path::new(&r.output_path));
+            }
+            events::emit(&app, events::EXPORT_COMPLETED, r);
+            events::emit(&app, events::CLIPS_CHANGED, ());
+        }
+        ExportEvent::Failed(f) => {
+            events::emit(&app, events::EXPORT_FAILED, f);
+            // A failed "Save & override" may already have recycled the original.
+            events::emit(&app, events::CLIPS_CHANGED, ());
+        }
+    })
 }
 
 #[cfg(test)]
