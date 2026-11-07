@@ -15,9 +15,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::probe::MediaInfo;
-use super::{codec_ffmpeg_name, container_accepts_video, ExportRequest};
+use super::ExportRequest;
 use crate::error::{AppError, AppResult, ErrorCode};
-use crate::settings::{AudioCodec, Container, VideoCodec};
+use crate::settings::Container;
 
 #[derive(Deserialize, Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -111,29 +111,15 @@ pub fn save_request(
                 .and_then(|e| e.to_str())
                 .map(str::to_ascii_lowercase)
                 .unwrap_or_default();
-            let container = match ext.as_str() {
-                "mp4" => Container::Mp4,
-                "mkv" => Container::Mkv,
-                "webm" => Container::Webm,
-                _ => {
-                    return Err(AppError::invalid(
-                        "inputPath",
-                        format!("Save & override is not available for .{ext} files"),
-                    )
-                    .with_hint("Use Save instead."))
-                }
+            let Some(container) = Container::from_extension(&ext) else {
+                return Err(AppError::invalid(
+                    "inputPath",
+                    format!("Save & override is not available for .{ext} files"),
+                )
+                .with_hint("Use Save instead."));
             };
             r.container = container;
-            if !container_accepts_video(container, codec_ffmpeg_name(r.video_codec)) {
-                r.video_codec = if container == Container::Webm {
-                    VideoCodec::Av1
-                } else {
-                    VideoCodec::H264
-                };
-            }
-            if container == Container::Webm {
-                r.audio_codec = AudioCodec::Opus;
-            }
+            (r.video_codec, r.audio_codec) = container.fit_codecs(r.video_codec, r.audio_codec);
             override_temp_path(input)
         }
     };
@@ -239,6 +225,7 @@ mod tests {
     use super::super::probe::{ClipAudioTrack, VideoStream};
     use super::super::{plan, AudioOut, ExportAudioTrack, VideoPlan};
     use super::*;
+    use crate::settings::{AudioCodec, VideoCodec};
     use crate::av::q;
     use crate::settings::{EncoderPreference, QualityPreset, RateMode, ScalePreset};
 

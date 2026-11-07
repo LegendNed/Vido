@@ -19,6 +19,7 @@ import { useRememberedFlag } from "../../lib/useRememberedFlag";
 import { useApp } from "../../stores/app";
 import { activePreset, presetsFor, type EncodeValues } from "./presets";
 import { LIMITS } from "../../lib/limits";
+import { containerFor, withContainer } from "./containers";
 
 /** Stream-copy state of an editor export (from its estimate). */
 export interface CopyState {
@@ -166,12 +167,7 @@ export function EncodeOptions<T extends EncodeValues>({
             value={v.container}
             options={CONTAINER_OPTIONS}
             onChange={(c) => {
-              // WebM holds only AV1 + Opus.
-              patch(
-                c === "webm"
-                  ? { container: c, videoCodec: "av1", audioCodec: "opus" }
-                  : { container: c },
-              );
+              patch(withContainer(c, v.videoCodec, v.audioCodec));
             }}
           />
         </Field>
@@ -181,11 +177,7 @@ export function EncodeOptions<T extends EncodeValues>({
             disabled={copying}
             options={codecOptions(caps)}
             onChange={(c) => {
-              patch(
-                v.container === "webm" && c !== "av1"
-                  ? { videoCodec: c, container: "mp4" }
-                  : { videoCodec: c },
-              );
+              patch({ videoCodec: c, container: containerFor(v.container, c, v.audioCodec) });
             }}
           />
         </Field>
@@ -294,11 +286,7 @@ export function EncodeOptions<T extends EncodeValues>({
             value={v.audioCodec}
             options={AUDIO_CODEC_OPTIONS}
             onChange={(a) => {
-              patch(
-                v.container === "webm" && a !== "opus"
-                  ? { audioCodec: a, container: "mp4" }
-                  : { audioCodec: a },
-              );
+              patch({ audioCodec: a, container: containerFor(v.container, v.videoCodec, a) });
             }}
           />
           <Select

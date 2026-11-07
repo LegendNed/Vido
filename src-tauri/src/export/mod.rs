@@ -328,37 +328,6 @@ impl Plan {
     }
 }
 
-fn container_accepts_video(c: Container, codec_name: &str) -> bool {
-    match c {
-        Container::Mp4 => matches!(codec_name, "h264" | "hevc" | "av1"),
-        Container::Mkv => true,
-        Container::Webm => matches!(codec_name, "av1" | "vp9" | "vp8"),
-    }
-}
-
-fn container_accepts_audio(c: Container, codec_name: &str) -> bool {
-    match c {
-        Container::Mp4 => matches!(codec_name, "aac" | "opus" | "mp3" | "ac3" | "eac3" | "flac"),
-        Container::Mkv => true,
-        Container::Webm => matches!(codec_name, "opus" | "vorbis"),
-    }
-}
-
-fn codec_ffmpeg_name(c: VideoCodec) -> &'static str {
-    match c {
-        VideoCodec::H264 => "h264",
-        VideoCodec::Hevc => "hevc",
-        VideoCodec::Av1 => "av1",
-    }
-}
-
-fn audio_codec_name(c: AudioCodec) -> &'static str {
-    match c {
-        AudioCodec::Aac => "aac",
-        AudioCodec::Opus => "opus",
-    }
-}
-
 fn check(cond: bool, field: &str, msg: impl Into<String>) -> AppResult<()> {
     if cond {
         Ok(())
@@ -435,7 +404,7 @@ pub fn video_copy_blocker(
     if req.fps != 0 && (f64::from(req.fps) - v.fps).abs() > 0.05 {
         return Some("changing the frame rate requires re-encoding".into());
     }
-    if !container_accepts_video(req.container, &v.codec_name) {
+    if !req.container.holds_video(&v.codec_name) {
         return Some(format!(
             "{} cannot hold {} video",
             req.container.extension().to_uppercase(),
@@ -693,7 +662,7 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
             let codec = codec_of(t.index);
             // Unchanged audio is copied whenever the container accepts it; the
             // chosen audio codec only applies to tracks that must be re-encoded.
-            if unchanged && container_accepts_audio(req.container, &codec) {
+            if unchanged && req.container.holds_audio(&codec) {
                 audio.push(AudioOut::Copy {
                     index: t.index,
                     title: title_of(t.index),
@@ -711,11 +680,11 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
     // Container compatibility of what we will actually write.
     let out_video_codec = match &video {
         VideoPlan::Copy => v.codec_name.clone(),
-        VideoPlan::Encode { codec, .. } => codec_ffmpeg_name(*codec).to_string(),
+        VideoPlan::Encode { codec, .. } => codec.ffmpeg_name().to_string(),
         VideoPlan::Gif { .. } => unreachable!("GIF plans are finished above"),
     };
     check(
-        container_accepts_video(req.container, &out_video_codec),
+        req.container.holds_video(&out_video_codec),
         "container",
         format!(
             "{} cannot hold {} video (WebM needs AV1)",
@@ -726,10 +695,10 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
     for a in &audio {
         let name = match a {
             AudioOut::Copy { index, .. } => codec_of(*index),
-            AudioOut::Encode { .. } => audio_codec_name(req.audio_codec).to_string(),
+            AudioOut::Encode { .. } => req.audio_codec.ffmpeg_name().to_string(),
         };
         check(
-            container_accepts_audio(req.container, &name),
+            req.container.holds_audio(&name),
             "audioCodec",
             format!(
                 "{} cannot hold {} audio (WebM needs Opus)",

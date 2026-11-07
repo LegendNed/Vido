@@ -64,6 +64,17 @@ pub enum VideoCodec {
     Av1,
 }
 
+impl VideoCodec {
+    /// FFmpeg's codec name (as in probe results).
+    pub fn ffmpeg_name(self) -> &'static str {
+        match self {
+            Self::H264 => "h264",
+            Self::Hevc => "hevc",
+            Self::Av1 => "av1",
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -132,6 +143,16 @@ pub enum AudioCodec {
     Opus,
 }
 
+impl AudioCodec {
+    /// FFmpeg's codec name (as in probe results).
+    pub fn ffmpeg_name(self) -> &'static str {
+        match self {
+            Self::Aac => "aac",
+            Self::Opus => "opus",
+        }
+    }
+}
+
 /// Which side of the audio system a device is on.
 #[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
@@ -192,11 +213,56 @@ impl Container {
         }
     }
 
+    /// Whether Vido can encode `video` + `audio` into this container
+    /// (`limits.json` `export.containerCodecs`, which the UI follows too).
     pub fn supports(self, video: VideoCodec, audio: AudioCodec) -> bool {
+        limits()
+            .export
+            .container_codecs
+            .get(self.extension())
+            .is_some_and(|c| {
+                c.video.iter().any(|v| v == video.ffmpeg_name())
+                    && c.audio.iter().any(|a| a == audio.ffmpeg_name())
+            })
+    }
+
+    /// Whether a stream of codec `name` (FFmpeg's name) can be copied into this
+    /// container as it is (wider than what Vido encodes: VP9, Vorbis, ...).
+    pub fn holds_video(self, name: &str) -> bool {
         match self {
-            Self::Mp4 | Self::Mkv => true,
-            Self::Webm => video == VideoCodec::Av1 && audio == AudioCodec::Opus,
+            Self::Mp4 => matches!(name, "h264" | "hevc" | "av1"),
+            Self::Mkv => true,
+            Self::Webm => matches!(name, "av1" | "vp9" | "vp8"),
         }
+    }
+
+    /// Like [`Self::holds_video`] for audio.
+    pub fn holds_audio(self, name: &str) -> bool {
+        match self {
+            Self::Mp4 => matches!(name, "aac" | "opus" | "mp3" | "ac3" | "eac3" | "flac"),
+            Self::Mkv => true,
+            Self::Webm => matches!(name, "opus" | "vorbis"),
+        }
+    }
+
+    /// The container for a file extension (`mp4`, `mkv`, `webm`; any case).
+    pub fn from_extension(ext: &str) -> Option<Self> {
+        [Self::Mp4, Self::Mkv, Self::Webm]
+            .into_iter()
+            .find(|c| c.extension().eq_ignore_ascii_case(ext))
+    }
+
+    /// Codecs this container can hold, keeping `video` and `audio` when it can.
+    pub fn fit_codecs(self, video: VideoCodec, audio: AudioCodec) -> (VideoCodec, AudioCodec) {
+        let v = [video, VideoCodec::H264, VideoCodec::Hevc, VideoCodec::Av1]
+            .into_iter()
+            .find(|v| self.supports(*v, AudioCodec::Aac) || self.supports(*v, AudioCodec::Opus))
+            .unwrap_or(video);
+        let a = [audio, AudioCodec::Aac, AudioCodec::Opus]
+            .into_iter()
+            .find(|a| self.supports(v, *a))
+            .unwrap_or(audio);
+        (v, a)
     }
 }
 

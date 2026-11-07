@@ -29,7 +29,12 @@
     "cropMinPx": 16,
     "blurMinPx": 8,
     "maxBlurAreas": 16,
-    "gif": { "fps": 15, "maxSide": 480, "maxSeconds": 30 }
+    "gif": { "fps": 15, "maxSide": 480, "maxSeconds": 30 },
+    "containerCodecs": {
+      "mp4": { "video": ["h264", "hevc", "av1"], "audio": ["aac", "opus"] },
+      "mkv": { "video": ["h264", "hevc", "av1"], "audio": ["aac", "opus"] },
+      "webm": { "video": ["av1"], "audio": ["opus"] }
+    }
   },
   "advanced": {
     "cpuEncoderThreads": { "min": 0, "max": 64 },

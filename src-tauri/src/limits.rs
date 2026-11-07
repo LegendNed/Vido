@@ -90,6 +90,14 @@ pub struct Export {
     pub blur_min_px: u32,
     pub max_blur_areas: usize,
     pub gif: Gif,
+    /// The codecs Vido encodes into each container (by `Container` id).
+    pub container_codecs: std::collections::HashMap<String, ContainerCodecs>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct ContainerCodecs {
+    pub video: Vec<String>,
+    pub audio: Vec<String>,
 }
 
 #[derive(Deserialize, Debug)]
