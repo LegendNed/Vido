@@ -10,45 +10,8 @@ import { commands } from "../../lib/tauri/commands";
 import { useEvent } from "../../lib/tauri/events";
 import { cn } from "../../lib/utils";
 import { useApp } from "../../stores/app";
-import type { SettingsGroupId } from "../settings/groups";
-
-export type PageId = "overview" | "clips" | "storage" | "settings";
-
-const LIBRARY: { id: PageId; label: string; icon: IconName }[] = [
-  { id: "overview", label: "Overview", icon: "home" },
-  { id: "clips", label: "Clips", icon: "film" },
-  { id: "storage", label: "Storage", icon: "storage" },
-];
-
-/** Settings pages in the sidebar, under shadcn-style group labels. */
-const SETTINGS: {
-  label: string;
-  items: { id: SettingsGroupId; label: string; icon: IconName }[];
-}[] = [
-  {
-    label: "Recording",
-    items: [
-      { id: "video", label: "Video", icon: "monitor" },
-      { id: "audio", label: "Audio", icon: "speaker" },
-      { id: "hotkeys", label: "Hotkeys", icon: "keyboard" },
-      { id: "overlay", label: "Overlay", icon: "overlay" },
-    ],
-  },
-  {
-    label: "Clips",
-    items: [
-      { id: "saving", label: "Saving", icon: "save" },
-      { id: "export", label: "Export", icon: "sliders" },
-    ],
-  },
-  {
-    label: "App",
-    items: [
-      { id: "general", label: "General", icon: "cog" },
-      { id: "advanced", label: "Advanced", icon: "bolt" },
-    ],
-  },
-];
+import { SETTINGS_CATEGORIES, type SettingsGroupId } from "../settings/groups";
+import { LIBRARY_PAGES, type PageId } from "./pages";
 
 function Item({
   label,
@@ -310,7 +273,7 @@ export function AppSidebar({
           aria-label="Pages"
         >
           <div className="flex flex-col gap-1">
-            {LIBRARY.map((p) => (
+            {LIBRARY_PAGES.map((p) => (
               <Item
                 key={p.id}
                 label={p.label}
@@ -323,7 +286,7 @@ export function AppSidebar({
               />
             ))}
           </div>
-          {SETTINGS.map((g) => (
+          {SETTINGS_CATEGORIES.map((g) => (
             <div key={g.label} className="flex flex-col gap-1">
               {collapsed ? (
                 <div className="mx-auto my-1 h-px w-6 bg-sidebar-border" />
@@ -332,7 +295,7 @@ export function AppSidebar({
                   {g.label}
                 </div>
               )}
-              {g.items.map((i) => (
+              {g.groups.map((i) => (
                 <Item
                   key={i.id}
                   label={i.label}

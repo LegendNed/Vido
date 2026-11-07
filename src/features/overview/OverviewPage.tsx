@@ -10,6 +10,7 @@ import { errorMessage, type BufferStatus, type ClipInfo } from "../../lib/tauri/
 import { useApp } from "../../stores/app";
 import { directionOf, setDeviceChecked } from "../audio/devices";
 import LENGTHS from "../../../config/clip-lengths.json";
+import type { Destination } from "../main/pages";
 
 const STATE_TEXT: Record<BufferStatus["state"], string> = {
   stopped: "Off",
@@ -32,7 +33,7 @@ export function OverviewPage({
   go,
   openClip,
 }: {
-  go: (page: string) => void;
+  go: (to: Destination) => void;
   /** Opens a clip in the Clips page viewer (closing it leaves you on Clips). */
   openClip: (path: string) => void;
 }) {

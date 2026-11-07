@@ -16,41 +16,13 @@ import { ClipsPage } from "../clips/ClipsPage";
 import { EditorModal } from "../editor/EditorModal";
 import { OverviewPage } from "../overview/OverviewPage";
 import { FirstRun } from "../settings/FirstRun";
-import {
-  SETTINGS_GROUPS,
-  settingsGroupOf,
-  type SettingsGroupId,
-  type SettingsTarget,
-} from "../settings/groups";
+import { SETTINGS_GROUPS, type SettingsGroupId, type SettingsTarget } from "../settings/groups";
 import { SettingsPage } from "../settings/SettingsPage";
 import { StoragePage } from "../storage/StoragePage";
-import { AppSidebar, type PageId } from "./AppSidebar";
+import { AppSidebar } from "./AppSidebar";
+import { pageTitle, resolve, type Destination, type PageId } from "./pages";
 import { UpdateDialog } from "../update/UpdateDialog";
 import { WindowControls } from "./WindowControls";
-
-const PAGE_TITLES: Record<PageId, string> = {
-  overview: "Overview",
-  clips: "Clips",
-  storage: "Storage",
-  settings: "Settings",
-};
-
-function isPage(p: string | null | undefined): p is PageId {
-  return p === "overview" || p === "clips" || p === "storage" || p === "settings";
-}
-
-/**
- * Resolves a page id from `navigate` / window init: a page, a Settings group
- * (`video`, `audio`, `hotkeys`, `overlay`, `saving`, …: Settings opened on it) or an old id.
- */
-function resolvePage(
-  p: string | null | undefined,
-): { page: PageId; group?: SettingsGroupId } | null {
-  if (!p) return null;
-  if (isPage(p)) return { page: p };
-  const group = settingsGroupOf(p);
-  return group ? { page: "settings", group } : null;
-}
 
 export function MainWindow() {
   const init = useApp((s) => s.init);
@@ -58,9 +30,9 @@ export function MainWindow() {
   const status = useApp((s) => s.status);
   const redoSetup = useApp((s) => s.redoSetup);
   const update = useApp((s) => s.update);
-  const [page, setPage] = useState<PageId>(() => resolvePage(windowInit().page)?.page ?? "clips");
+  const [page, setPage] = useState<PageId>(() => resolve(windowInit().page)?.page ?? "clips");
   const [target, setTarget] = useState<SettingsTarget | null>(() => {
-    const group = resolvePage(windowInit().page)?.group;
+    const group = resolve(windowInit().page)?.group;
     return group ? { group, seq: 1 } : null;
   });
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -90,7 +62,7 @@ export function MainWindow() {
     openEditor(e.path);
   });
   useEvent("navigate", (n) => {
-    const r = resolvePage(n.page);
+    const r = resolve(n.page);
     if (!r) return;
     setPage(r.page);
     const group = r.group;
@@ -106,8 +78,8 @@ export function MainWindow() {
     setPage("clips");
     setTarget(null);
   };
-  const go = (id: string) => {
-    const r = resolvePage(id);
+  const go = (to: Destination) => {
+    const r = resolve(to);
     if (!r) return;
     setOpenPath(null);
     setPage(r.page);
@@ -182,7 +154,7 @@ export function MainWindow() {
               data-tauri-drag-region
               className={page === "settings" ? "text-muted-foreground" : "font-medium"}
             >
-              {PAGE_TITLES[page]}
+              {pageTitle(page)}
             </span>
             {page === "settings" && groupLabel && (
               <>
