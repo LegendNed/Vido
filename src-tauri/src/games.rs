@@ -512,17 +512,11 @@ fn process_alive(pid: u32) -> bool {
 
 /// The foreground window's executable, title and process id (not Vido's own windows).
 fn foreground() -> Option<(PathBuf, String, u32)> {
-    use windows::core::PWSTR;
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Threading::{
-        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
-        PROCESS_QUERY_LIMITED_INFORMATION,
-    };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId,
     };
 
-    // SAFETY: plain Win32 queries; the process handle is closed before returning.
+    // SAFETY: plain Win32 queries.
     unsafe {
         let hwnd = GetForegroundWindow();
         if hwnd.is_invalid() {
@@ -533,18 +527,7 @@ fn foreground() -> Option<(PathBuf, String, u32)> {
         if pid == 0 || pid == std::process::id() {
             return None;
         }
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buf = [0u16; 1024];
-        let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(
-            h,
-            PROCESS_NAME_FORMAT(0),
-            PWSTR(buf.as_mut_ptr()),
-            &mut len,
-        );
-        let _ = CloseHandle(h);
-        ok.ok()?;
-        let exe = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
+        let exe = crate::win::process_path(pid)?;
         let mut t = [0u16; 512];
         let n = GetWindowTextW(hwnd, &mut t);
         let title = String::from_utf16_lossy(&t[..n.max(0) as usize]);

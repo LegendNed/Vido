@@ -16,11 +16,10 @@ use windows::Win32::Graphics::Direct3D11::{
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput1, IDXGIOutput5, IDXGIOutputDuplication,
-    IDXGIResource, DXGI_ERROR_ACCESS_LOST, DXGI_ERROR_NOT_CURRENTLY_AVAILABLE,
-    DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO, DXGI_OUTDUPL_POINTER_SHAPE_INFO,
-    DXGI_OUTDUPL_POINTER_SHAPE_TYPE_COLOR, DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MASKED_COLOR,
-    DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME,
+    IDXGIOutput1, IDXGIOutput5, IDXGIOutputDuplication, IDXGIResource, DXGI_ERROR_ACCESS_LOST,
+    DXGI_ERROR_NOT_CURRENTLY_AVAILABLE, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTDUPL_FRAME_INFO,
+    DXGI_OUTDUPL_POINTER_SHAPE_INFO, DXGI_OUTDUPL_POINTER_SHAPE_TYPE_COLOR,
+    DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MASKED_COLOR, DXGI_OUTDUPL_POINTER_SHAPE_TYPE_MONOCHROME,
 };
 use windows::Win32::Graphics::Gdi::HMONITOR;
 
@@ -76,7 +75,7 @@ impl DdaSource {
     /// `draw_cursor`: blend the mouse pointer into frames (Desktop Duplication
     /// leaves it out).
     pub fn for_monitor(gpu: &Gpu, monitor: HMONITOR, draw_cursor: bool) -> AppResult<Self> {
-        let output = unsafe { find_output(monitor)? };
+        let output = find_output(monitor)?;
         let desc = unsafe { output.GetDesc()? };
         let r = desc.DesktopCoordinates;
         let mut s = Self {
@@ -127,27 +126,10 @@ impl DdaSource {
     }
 }
 
-unsafe fn find_output(monitor: HMONITOR) -> AppResult<IDXGIOutput1> {
-    let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
-    let mut i = 0;
-    while let Ok(adapter) = factory.EnumAdapters1(i) {
-        let mut j = 0;
-        while let Ok(output) = adapter.EnumOutputs(j) {
-            if output
-                .GetDesc()
-                .map(|d| d.Monitor == monitor)
-                .unwrap_or(false)
-            {
-                return Ok(output.cast()?);
-            }
-            j += 1;
-        }
-        i += 1;
-    }
-    Err(AppError::new(
-        ErrorCode::Capture,
-        "display output not found",
-    ))
+fn find_output(monitor: HMONITOR) -> AppResult<IDXGIOutput1> {
+    let (_, output) = super::d3d::output_of(monitor)
+        .ok_or_else(|| AppError::new(ErrorCode::Capture, "display output not found"))?;
+    Ok(output.cast()?)
 }
 
 /// A texture in `slot` with `like`'s size and format, (re)created when it differs.

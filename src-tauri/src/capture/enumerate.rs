@@ -5,27 +5,24 @@
 use std::collections::HashMap;
 
 use windows::core::Interface;
-use windows::core::{BOOL, PWSTR};
+use windows::core::BOOL;
 use windows::Win32::Devices::Display::{
     DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig,
     DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
     DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
     DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
 };
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Dwm::{
     DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1, IDXGIOutput6};
+use windows::Win32::Graphics::Dxgi::IDXGIOutput6;
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayMonitors, EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromWindow, DEVMODEW,
     ENUM_CURRENT_SETTINGS, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
 };
-use windows::Win32::System::Threading::{
-    GetCurrentProcessId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-    PROCESS_QUERY_LIMITED_INFORMATION,
-};
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindow, GetWindowLongW, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, GWL_EXSTYLE, GW_OWNER,
@@ -34,11 +31,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::{DisplayInfo, WindowInfo};
 use crate::settings::WindowRef;
-
-fn wide_to_string(buf: &[u16]) -> String {
-    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    String::from_utf16_lossy(&buf[..end])
-}
 
 pub struct MonitorEntry {
     pub handle: HMONITOR,
@@ -87,8 +79,8 @@ fn friendly_names() -> HashMap<String, String> {
             if DisplayConfigGetDeviceInfo(&mut src.header) == 0
                 && DisplayConfigGetDeviceInfo(&mut tgt.header) == 0
             {
-                let gdi = wide_to_string(&src.viewGdiDeviceName);
-                let name = wide_to_string(&tgt.monitorFriendlyDeviceName);
+                let gdi = crate::win::from_wide(&src.viewGdiDeviceName);
+                let name = crate::win::from_wide(&tgt.monitorFriendlyDeviceName);
                 if !name.is_empty() {
                     out.insert(gdi, name);
                 }
@@ -101,29 +93,17 @@ fn friendly_names() -> HashMap<String, String> {
 /// Monitor handle → (adapter name, HDR active).
 fn dxgi_output_info() -> HashMap<isize, (String, bool)> {
     let mut out = HashMap::new();
-    unsafe {
-        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
-            return out;
-        };
-        let mut i = 0;
-        while let Ok(adapter) = factory.EnumAdapters1(i) {
-            let adapter_name = adapter
-                .GetDesc1()
-                .map(|d| wide_to_string(&d.Description))
-                .unwrap_or_default();
-            let mut j = 0;
-            while let Ok(output) = adapter.EnumOutputs(j) {
-                if let Ok(desc) = output.GetDesc() {
-                    let hdr = output
-                        .cast::<IDXGIOutput6>()
-                        .and_then(|o| o.GetDesc1())
-                        .map(|d| d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020)
-                        .unwrap_or(false);
-                    out.insert(desc.Monitor.0 as isize, (adapter_name.clone(), hdr));
-                }
-                j += 1;
-            }
-            i += 1;
+    for (adapter, desc) in super::d3d::adapters() {
+        let adapter_name = super::d3d::adapter_name(&desc);
+        for output in super::d3d::outputs(&adapter) {
+            let Ok(d) = (unsafe { output.GetDesc() }) else {
+                continue;
+            };
+            let hdr = output
+                .cast::<IDXGIOutput6>()
+                .and_then(|o| unsafe { o.GetDesc1() })
+                .is_ok_and(|d| d.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
+            out.insert(d.Monitor.0 as isize, (adapter_name.clone(), hdr));
         }
     }
     out
@@ -149,7 +129,7 @@ pub fn monitors() -> Vec<MonitorEntry> {
             if !GetMonitorInfoW(h, &mut mi as *mut _ as *mut MONITORINFO).as_bool() {
                 continue;
             }
-            let id = wide_to_string(&mi.szDevice);
+            let id = crate::win::from_wide(&mi.szDevice);
             let r = mi.monitorInfo.rcMonitor;
             let mut dm = DEVMODEW {
                 dmSize: std::mem::size_of::<DEVMODEW>() as u16,
@@ -205,25 +185,6 @@ pub fn find_monitor(id: Option<&str>) -> Option<MonitorEntry> {
 pub fn monitor_for_window(hwnd: HWND) -> Option<MonitorEntry> {
     let h = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
     monitors().into_iter().find(|m| m.handle == h)
-}
-
-fn process_exe(pid: u32) -> String {
-    unsafe {
-        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return String::new();
-        };
-        let mut buf = [0u16; 1024];
-        let mut len = buf.len() as u32;
-        let ok =
-            QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
-                .is_ok();
-        let _ = CloseHandle(h);
-        if !ok {
-            return String::new();
-        }
-        let full = String::from_utf16_lossy(&buf[..len as usize]);
-        full.rsplit(['\\', '/']).next().unwrap_or(&full).to_string()
-    }
 }
 
 fn window_bounds(hwnd: HWND) -> RECT {
@@ -306,7 +267,9 @@ pub fn window_info(hwnd: HWND) -> Option<WindowInfo> {
         Some(WindowInfo {
             id: (hwnd.0 as isize).to_string(),
             title,
-            exe: process_exe(pid),
+            exe: crate::win::process_path(pid)
+                .and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned()))
+                .unwrap_or_default(),
             pid,
             width: w,
             height: h,

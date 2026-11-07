@@ -15,7 +15,7 @@ use windows::Win32::Graphics::Direct3D11::{
 };
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory1, IDXGIAdapter, IDXGIAdapter1, IDXGIFactory1, DXGI_ADAPTER_DESC1,
+    CreateDXGIFactory1, IDXGIAdapter, IDXGIAdapter1, IDXGIFactory1, IDXGIOutput, DXGI_ADAPTER_DESC1,
 };
 use windows::Win32::Graphics::Gdi::HMONITOR;
 
@@ -30,35 +30,59 @@ pub struct Gpu {
 // SAFETY: the device is created with multithread protection enabled.
 unsafe impl Send for Gpu {}
 
-fn adapter_name(desc: &DXGI_ADAPTER_DESC1) -> String {
-    let end = desc
-        .Description
-        .iter()
-        .position(|&c| c == 0)
-        .unwrap_or(desc.Description.len());
-    String::from_utf16_lossy(&desc.Description[..end])
+/// The adapter's name, e.g. "NVIDIA GeForce RTX 4070".
+pub fn adapter_name(desc: &DXGI_ADAPTER_DESC1) -> String {
+    crate::win::from_wide(&desc.Description)
+}
+
+/// Vendor id of the Microsoft Basic Render Driver (software rendering).
+const SOFTWARE_VENDOR: u32 = 0x1414;
+
+/// Every DXGI adapter with its description.
+pub fn adapters() -> Vec<(IDXGIAdapter1, DXGI_ADAPTER_DESC1)> {
+    let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
+        return Vec::new();
+    };
+    (0..)
+        .map_while(|i| unsafe { factory.EnumAdapters1(i) }.ok())
+        .filter_map(|a| {
+            let d = unsafe { a.GetDesc1() }.ok()?;
+            Some((a, d))
+        })
+        .collect()
+}
+
+/// The hardware GPUs (no software renderer).
+pub fn gpus() -> Vec<(IDXGIAdapter1, DXGI_ADAPTER_DESC1)> {
+    let mut all = adapters();
+    all.retain(|(_, d)| d.VendorId != SOFTWARE_VENDOR);
+    all
+}
+
+/// The displays connected to `adapter`.
+pub fn outputs(adapter: &IDXGIAdapter1) -> Vec<IDXGIOutput> {
+    (0..)
+        .map_while(|j| unsafe { adapter.EnumOutputs(j) }.ok())
+        .collect()
+}
+
+/// The adapter driving `monitor`, and its output for it.
+pub fn output_of(monitor: HMONITOR) -> Option<(IDXGIAdapter1, IDXGIOutput)> {
+    adapters().into_iter().find_map(|(a, _)| {
+        let o = outputs(&a)
+            .into_iter()
+            .find(|o| unsafe { o.GetDesc() }.is_ok_and(|d| d.Monitor == monitor))?;
+        Some((a, o))
+    })
 }
 
 impl Gpu {
     /// Creates a device on the adapter that drives `monitor` (needed for
     /// Desktop Duplication, and avoids cross-adapter copies for WGC).
     pub fn for_monitor(monitor: Option<HMONITOR>) -> AppResult<Self> {
-        unsafe {
-            let factory: IDXGIFactory1 = CreateDXGIFactory1()?;
-            if let Some(mon) = monitor {
-                let mut i = 0;
-                while let Ok(adapter) = factory.EnumAdapters1(i) {
-                    let mut j = 0;
-                    while let Ok(output) = adapter.EnumOutputs(j) {
-                        if output.GetDesc().map(|d| d.Monitor == mon).unwrap_or(false) {
-                            return Self::create(Some(&adapter));
-                        }
-                        j += 1;
-                    }
-                    i += 1;
-                }
-            }
-            Self::create(None)
+        match monitor.and_then(output_of) {
+            Some((adapter, _)) => Self::create(Some(&adapter)),
+            None => Self::create(None),
         }
     }
 
@@ -159,23 +183,13 @@ pub fn texture_desc(tex: &ID3D11Texture2D) -> D3D11_TEXTURE2D_DESC {
 /// does), without creating a device. Used to know when encoder probes are stale.
 pub fn adapter_fingerprint() -> String {
     use windows::Win32::Graphics::Dxgi::IDXGIDevice;
-    use windows_core::Interface;
-    let mut out = Vec::new();
-    unsafe {
-        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
-            return String::new();
-        };
-        let mut i = 0;
-        while let Ok(a) = factory.EnumAdapters1(i) {
-            if let Ok(d) = a.GetDesc1() {
-                if d.VendorId != 0x1414 {
-                    let driver = a.CheckInterfaceSupport(&IDXGIDevice::IID).unwrap_or(0);
-                    out.push(format!("{:04x}:{:04x}:{driver}", d.VendorId, d.DeviceId));
-                }
-            }
-            i += 1;
-        }
-    }
+    let mut out: Vec<String> = gpus()
+        .iter()
+        .map(|(a, d)| {
+            let driver = unsafe { a.CheckInterfaceSupport(&IDXGIDevice::IID) }.unwrap_or(0);
+            format!("{:04x}:{:04x}:{driver}", d.VendorId, d.DeviceId)
+        })
+        .collect();
     out.sort();
     out.dedup();
     out.join(",")
@@ -183,41 +197,21 @@ pub fn adapter_fingerprint() -> String {
 
 /// Dedicated video memory (GB) of the largest hardware GPU (0 if unknown).
 pub fn max_vram_gb() -> f64 {
-    let mut best = 0usize;
-    unsafe {
-        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
-            return 0.0;
-        };
-        let mut i = 0;
-        while let Ok(a) = factory.EnumAdapters1(i) {
-            if let Ok(d) = a.GetDesc1() {
-                if d.VendorId != 0x1414 {
-                    best = best.max(d.DedicatedVideoMemory);
-                }
-            }
-            i += 1;
-        }
-    }
+    let best = gpus()
+        .iter()
+        .map(|(_, d)| d.DedicatedVideoMemory)
+        .max()
+        .unwrap_or(0);
     best as f64 / (1024.0 * 1024.0 * 1024.0)
 }
 
+/// GPU names, each once (DXGI may list a GPU twice, e.g. with virtual displays).
 pub fn adapter_names() -> Vec<String> {
-    let mut out = Vec::new();
-    unsafe {
-        let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() else {
-            return out;
-        };
-        let mut i = 0;
-        while let Ok(a) = factory.EnumAdapters1(i) {
-            if let Ok(d) = a.GetDesc1() {
-                // Skip the Microsoft Basic Render Driver (software); DXGI may list a GPU
-                // twice (e.g. with indirect/virtual displays attached).
-                let name = adapter_name(&d);
-                if d.VendorId != 0x1414 && !out.contains(&name) {
-                    out.push(name);
-                }
-            }
-            i += 1;
+    let mut out: Vec<String> = Vec::new();
+    for (_, d) in gpus() {
+        let name = adapter_name(&d);
+        if !out.contains(&name) {
+            out.push(name);
         }
     }
     out
