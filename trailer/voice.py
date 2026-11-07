@@ -1,6 +1,6 @@
 # Voice-over with Kokoro (local, offline; voice "af_bella"). One WAV per line, a
 # plan.json with the start times for mix.py, and a check that every line ends
-# before the next one starts. Run with the Kokoro venv (build.ps1 -Setup).
+# before the next one starts. Run with the Kokoro venv (build.mjs --setup).
 # usage: python voice.py <model_dir> <out_dir>
 import json
 import os

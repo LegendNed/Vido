@@ -26,14 +26,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the tag matches the app version
-        shell: pwsh
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $tag = "${{ github.event.release.tag_name }}".TrimStart("v")
-          if ($tag -ne $version) { throw "Tag $tag does not match the app version $version (run: node scripts/set-version.mjs $tag)" }
-          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "The TAURI_SIGNING_PRIVATE_KEY secret is missing" }
-
       # pnpm version comes from "packageManager" in package.json.
       - uses: pnpm/action-setup@v6
 
@@ -48,33 +40,21 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # Checks the tag against the app version and writes the build config.
+      # Code signing (optional): with the SignPath secrets set, Tauri signs
+      # vido.exe and the installer through scripts/sign-windows.mjs while it
+      # builds, before it writes the updater's .sig files. Without them the
+      # build is unsigned.
+      - name: Release build config
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: node scripts/release-config.mjs "${{ github.event.release.tag_name }}" "${{ runner.temp }}/tauri.ci.conf.json"
+
       - name: Fetch FFmpeg dev build
-        shell: pwsh
-        run: ./scripts/fetch-ffmpeg.ps1
+        run: node scripts/fetch-ffmpeg.mjs
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
-
-      # Code signing (optional): with the SignPath secrets set, Tauri signs
-      # vido.exe and the installer through scripts/sign-windows.ps1 while it
-      # builds, before it writes the updater's .sig files. Without them the
-      # build is unsigned, as before.
-      - name: Release build config
-        shell: pwsh
-        env:
-          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-        run: |
-          $conf = Get-Content src-tauri/tauri.release.conf.json -Raw | ConvertFrom-Json
-          if ($env:SIGNPATH_API_TOKEN) {
-            $script = Join-Path $env:GITHUB_WORKSPACE "scripts/sign-windows.ps1"
-            $conf.bundle | Add-Member windows ([pscustomobject]@{
-              signCommand = [pscustomobject]@{ cmd = "pwsh"; args = @("-NoProfile", "-File", $script, "%1") }
-            })
-            Write-Host "Code signing with SignPath is on"
-          } else {
-            Write-Host "No SIGNPATH_API_TOKEN secret: building unsigned"
-          }
-          $conf | ConvertTo-Json -Depth 10 | Set-Content "$env:RUNNER_TEMP/tauri.ci.conf.json"
 
       # Updater artifacts (the installer's .sig) only in CI, where the key is.
       - name: Build installer
@@ -87,43 +67,14 @@ jobs:
         run: pnpm tauri build --config ${{ runner.temp }}/tauri.ci.conf.json
 
       - name: Build portable zip
-        shell: pwsh
-        run: ./scripts/package-portable.ps1 -SkipBuild
+        run: node scripts/package-portable.mjs --skip-build
 
       - name: Sign the portable zip and write latest.json
-        shell: pwsh
         env:
           NOTES: ${{ github.event.release.body }}
-        run: |
-          $tag = "${{ github.event.release.tag_name }}"
-          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
-          $zip = Get-ChildItem release/*-portable-x64.zip | Select-Object -First 1
-          Copy-Item $setup.FullName Vido-setup.exe
-          Copy-Item "$($setup.FullName).sig" Vido-setup.exe.sig
-          Copy-Item $zip.FullName Vido-portable-x64.zip
-          # The version goes into the signature (the app requires it: requireSignedVersion).
-          pnpm tauri signer sign --app-version ($tag.TrimStart("v")) Vido-portable-x64.zip
-          if ($LASTEXITCODE -ne 0) { throw "signing the portable zip failed" }
-          $base = "https://github.com/${{ github.repository }}/releases/download/$tag"
-          $latest = [ordered]@{
-            version  = $tag.TrimStart("v")
-            notes    = "$env:NOTES"
-            pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
-            platforms = [ordered]@{
-              "windows-x86_64" = [ordered]@{
-                signature = (Get-Content Vido-setup.exe.sig -Raw).Trim()
-                url       = "$base/Vido-setup.exe"
-              }
-              "windows-x86_64-portable" = [ordered]@{
-                signature = (Get-Content Vido-portable-x64.zip.sig -Raw).Trim()
-                url       = "$base/Vido-portable-x64.zip"
-              }
-            }
-          }
-          $latest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM latest.json
+        run: node scripts/release-assets.mjs "${{ github.event.release.tag_name }}" "${{ github.repository }}"
 
       - name: Attach to the release
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

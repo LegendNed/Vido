@@ -7,13 +7,13 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 
-# FFmpeg dev build (fetched by scripts/fetch-ffmpeg.ps1)
+# FFmpeg dev build (fetched by scripts/fetch-ffmpeg.mjs)
 third_party/
 
 # Packaging output
 release/
 
-# Trailer intermediates and the local voice model (trailer/build.ps1)
+# Trailer intermediates and the local voice model (trailer/build.mjs)
 trailer/build/
 trailer/.tts/
 

@@ -14,7 +14,7 @@ includes libx264, libx265, SVT-AV1, libopus and others.
   https://github.com/FFmpeg/FFmpeg/tree/release/8.1
 - Build scripts used to produce the binaries: https://github.com/BtbN/FFmpeg-Builds
 - The exact archive name and SHA-256 are recorded in `third_party/ffmpeg/VERSION.txt`
-  when built from source with `scripts/fetch-ffmpeg.ps1`.
+  when built from source with `scripts/fetch-ffmpeg.mjs`.
 
 ## RNNoise (via `nnnoiseless`)
 

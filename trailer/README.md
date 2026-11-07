@@ -20,13 +20,13 @@ Everything in it is made here, from code:
 ## Build
 
 Needs Node, Python 3 with Pillow, Microsoft Edge and the FFmpeg dev build
-(`pwsh scripts/fetch-ffmpeg.ps1`).
+(`pnpm fetch:ffmpeg`).
 
 ```powershell
-pwsh trailer/build.ps1 -Setup     # once: voice model into trailer/.tts (~350 MB)
-pwsh trailer/build.ps1            # renders trailer/Vido-trailer.mp4 (a few minutes)
-pwsh trailer/build.ps1 -Preview   # quick look: stills sheet in trailer/build/preview.png
-pwsh trailer/build.ps1 -Capture   # after UI changes: re-take the screenshots in shots/
+node trailer/build.mjs --setup    # once: voice model into trailer/.tts (~350 MB)
+node trailer/build.mjs            # renders trailer/Vido-trailer.mp4 (a few minutes)
+node trailer/build.mjs --preview  # quick look: stills sheet in trailer/build/preview.png
+node trailer/build.mjs --capture  # after UI changes: re-take the screenshots in shots/
 ```
 
 Intermediate files go to `trailer/build/` (ignored by git).
@@ -39,7 +39,7 @@ Intermediate files go to `trailer/build/` (ignored by git).
 | On-screen text     | The scene sections in [trailer.html](trailer.html)                                                                                         |
 | Narration          | `LINES` in [voice.py](voice.py) (start time, text). The build stops if two lines would overlap.                                           |
 | Voice              | `VOICE` in [voice.py](voice.py) (e.g. `af_heart`, `am_michael`)                                                                            |
-| Music              | `build.ps1` calls `music.py ... lofi 60`; styles are `chill`, `lofi` and `synthwave`                                                       |
+| Music              | `build.mjs` calls `music.py ... lofi 60`; styles are `chill`, `lofi` and `synthwave`                                                       |
 | Sound effects      | `SFX` in [mix.py](mix.py); keep `SCENES` there in sync with trailer.html                                                                   |
 | UI screenshots     | [capture-steps.json](capture-steps.json) (clicks, drags and shots in the mock), then `-Capture`                                            |
 

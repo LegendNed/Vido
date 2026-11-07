@@ -11,13 +11,13 @@ fn main() {
 fn copy_ffmpeg_dlls() {
     println!("cargo:rerun-if-env-changed=FFMPEG_DIR");
     let Some(ffmpeg_dir) = std::env::var_os("FFMPEG_DIR").map(PathBuf::from) else {
-        println!("cargo:warning=FFMPEG_DIR is not set; run scripts/fetch-ffmpeg.ps1");
+        println!("cargo:warning=FFMPEG_DIR is not set; run pnpm fetch:ffmpeg");
         return;
     };
     let bin = ffmpeg_dir.join("bin");
     let Ok(entries) = std::fs::read_dir(&bin) else {
         println!(
-            "cargo:warning=FFmpeg DLLs not found in {}; run scripts/fetch-ffmpeg.ps1",
+            "cargo:warning=FFmpeg DLLs not found in {}; run pnpm fetch:ffmpeg",
             bin.display()
         );
         return;

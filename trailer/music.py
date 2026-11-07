@@ -1,6 +1,6 @@
 # Trailer music in three styles plus three scene-transition sounds, synthesised
 # from scratch (no samples, nothing to license).
-# The trailer uses lo-fi without transition sounds (build.ps1).
+# The trailer uses lo-fi without transition sounds (build.mjs).
 # usage: python music.py <out.wav> <style: chill|lofi|synthwave> <seconds> [transition: none|swell|chime] [cut,cut,...]
 import array
 import math

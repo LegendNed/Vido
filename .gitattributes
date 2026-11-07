@@ -2,7 +2,6 @@
 * text=auto eol=lf
 
 # Windows-only scripts may stay CRLF-agnostic but are stored as LF as well.
-*.ps1 text eol=lf
 
 # Binary assets
 *.png binary

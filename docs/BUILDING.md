@@ -126,7 +126,7 @@ winget reviews them more slowly. Releases are signed with [SignPath](https://sig
 then the release workflow builds unsigned, as before.
 
 Signing happens _inside_ the Tauri build (`bundle.windows.signCommand` →
-[`scripts/sign-windows.ps1`](../scripts/sign-windows.ps1)), so `vido.exe`, the uninstaller and
+[`scripts/sign-windows.mjs`](../scripts/sign-windows.mjs)), so `vido.exe`, the uninstaller and
 the installer are signed before Tauri writes the updater's `.sig` files. Signing the installer
 afterwards would break those signatures, and the in-app updater would refuse the update.
 
