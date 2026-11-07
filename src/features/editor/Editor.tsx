@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "../../components/Icon";
 import { Banner, Button, Spinner, Toggle } from "../../components/controls";
-import { clamp, formatTime } from "../../lib/format";
+import { clamp, countOf, formatTime } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import {
   errorMessage,
@@ -11,7 +11,7 @@ import {
   type ExportDefaults,
 } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
-import { clipSrc, unloadVideo } from "../clips/media";
+import { clipSrc, unloadVideo } from "../../lib/media";
 import { ExportPanel } from "./ExportPanel";
 import { activePreset } from "../export/presets";
 import type { LaneView } from "./AudioLane";
@@ -566,8 +566,6 @@ function ClipEditor({
                 crop={null}
                 aspect={null}
                 others={s.blur}
-                onChange={() => undefined}
-                onCommit={() => undefined}
               />
             )}
             {blurMode && (
@@ -691,7 +689,7 @@ function ClipEditor({
                   blurMode
                     ? "Done blurring (Enter)"
                     : s.blur.length > 0
-                      ? `${s.blur.length} blurred area${s.blur.length === 1 ? "" : "s"}`
+                      ? countOf(s.blur.length, "blurred area")
                       : "Blur names, chat or anything private"
                 }
                 onClick={() => {

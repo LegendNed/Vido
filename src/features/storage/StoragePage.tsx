@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Icon } from "../../components/Icon";
 import { Badge, Button, Progress, Segmented, Select, Spinner } from "../../components/controls";
-import { formatBytes, formatDate, formatDuration } from "../../lib/format";
+import { countOf, formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo, type DiskSpace } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
@@ -119,9 +119,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
         <div className="storage-figures">
           <div>
             <div className="storage-big">{clips ? formatBytes(total) : "…"}</div>
-            <div className="muted small">
-              in {clips?.length ?? 0} clip{clips?.length === 1 ? "" : "s"}
-            </div>
+            <div className="muted small">in {countOf(clips?.length ?? 0, "clip")}</div>
           </div>
           {disk && (
             <div className="text-right">
@@ -180,9 +178,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                   <span className="storage-game-bar">
                     <span style={{ width: `${total > 0 ? (e.bytes / total) * 100 : 0}%` }} />
                   </span>
-                  <span className="muted small tabular">
-                    {e.count} clip{e.count === 1 ? "" : "s"}
-                  </span>
+                  <span className="muted small tabular">{countOf(e.count, "clip")}</span>
                   <span className="tabular text-right">{formatBytes(e.bytes)}</span>
                 </div>
               ))}
@@ -296,7 +292,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                   <div className="small">
                     {run.cancelled ? "Stopped. " : "Done. "}
                     {run.shrunk > 0
-                      ? `Freed ${formatBytes(run.saved)} from ${run.shrunk} clip${run.shrunk === 1 ? "" : "s"}.`
+                      ? `Freed ${formatBytes(run.saved)} from ${countOf(run.shrunk, "clip")}.`
                       : "Nothing was shrunk."}
                     {run.skipped > 0 &&
                       ` ${run.skipped} wouldn't get much smaller and ${run.skipped === 1 ? "was" : "were"} left alone.`}
@@ -309,7 +305,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
               <span className="small">
                 {candidates.length === 0
                   ? "No clips to shrink."
-                  : `${candidates.length} clip${candidates.length === 1 ? "" : "s"} · ${formatBytes(candidateBytes)}`}
+                  : `${countOf(candidates.length, "clip")} · ${formatBytes(candidateBytes)}`}
               </span>
               <span className="spacer" />
               {running ? (
@@ -325,8 +321,9 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                     setConfirmShrink(true);
                   }}
                 >
-                  Shrink {candidates.length > 0 ? candidates.length : ""} clip
-                  {candidates.length === 1 ? "" : "s"}
+                  {candidates.length > 0
+                    ? `Shrink ${countOf(candidates.length, "clip")}`
+                    : "Shrink clips"}
                 </Button>
               )}
             </div>
@@ -348,7 +345,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
       )}
       {confirmShrink && (
         <ConfirmDialog
-          title={`Shrink ${candidates.length} clip${candidates.length === 1 ? "" : "s"}?`}
+          title={`Shrink ${countOf(candidates.length, "clip")}?`}
           confirmLabel="Shrink"
           onConfirm={shrink}
           onCancel={() => {

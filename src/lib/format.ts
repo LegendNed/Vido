@@ -83,3 +83,13 @@ export function clamp(v: number, lo: number, hi: number): number {
 export function dbFromLinear(v: number): number {
   return v <= 0.00001 ? -100 : 20 * Math.log10(v);
 }
+
+/** `3 clips`, `1 clip`. */
+export function countOf(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
+/** The last part of a Windows or POSIX path. */
+export function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}

@@ -1,7 +1,7 @@
-import { useApp } from "../stores/app";
-import { Icon } from "./Icon";
-import { Button as UiButton } from "./ui/button";
-import { Button, SeverityIcon } from "./controls";
+import { useApp } from "../../stores/app";
+import { Icon } from "../../components/Icon";
+import { Button as UiButton } from "../../components/ui/button";
+import { Button, SeverityIcon } from "../../components/controls";
 
 export function Notices() {
   const notices = useApp((s) => s.notices);

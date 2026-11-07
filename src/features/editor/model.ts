@@ -79,10 +79,7 @@ export function initialState(d: ClipDetails, defaults: ExportDefaults): EditStat
     recordedMix: d.info.recordedMix,
     x: {
       ...defaults,
-      // "Original" (the default): trim-only edits export lossless and instant.
-      streamCopy: defaults.streamCopy,
       outputPath: null,
-      mixAudio: defaults.mixAudio,
     },
   };
 }

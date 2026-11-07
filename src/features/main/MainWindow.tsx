@@ -1,7 +1,7 @@
 import { PanelLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Notices } from "../../components/Notices";
+import { Notices } from "./Notices";
 import { Banner, Spinner } from "../../components/controls";
 import { Button as UiButton } from "../../components/ui/button";
 import { Separator } from "../../components/ui/misc";

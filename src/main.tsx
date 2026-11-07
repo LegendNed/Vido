@@ -26,7 +26,7 @@ import "./features/clips/clipGrid.css";
 import "./features/export/encodeOptions.css";
 import "./features/settings/settings.css";
 
-// Lets CSS style per-window (e.g. transparent HUD / region overlay).
+// Lets CSS style one window (the transparent region picker).
 document.documentElement.classList.add(`win-${getCurrentWindow().label}`);
 // Light/dark follows the Windows app mode.
 initAppearance();

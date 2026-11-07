@@ -11,7 +11,8 @@ import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { OverlayTitleBar } from "../../components/WindowControls";
 import { clipGame } from "./clipView";
-import { clipSrc, dragOut, unloadVideo } from "./media";
+import { clipSrc, unloadVideo } from "../../lib/media";
+import { dragOut } from "./media";
 import { useEditor } from "../editor/editorStore";
 
 const VOLUME_KEY = "vido.viewer.volume";

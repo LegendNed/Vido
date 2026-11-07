@@ -29,8 +29,9 @@ export function CropOverlay({
   videoHeight: number;
   crop: CropRect | null;
   aspect: number | null;
-  onChange: (c: CropRect) => void;
-  onCommit: () => void;
+  /** Leave out to only show the areas. */
+  onChange?: (c: CropRect) => void;
+  onCommit?: () => void;
   variant?: "crop" | "blur";
   others?: CropRect[];
   onSelectOther?: (index: number) => void;
@@ -97,10 +98,10 @@ export function CropOverlay({
         height = Math.min(height, videoHeight - y);
       }
     }
-    onChange(normalizeCrop({ x, y, width, height }, videoWidth, videoHeight, min));
+    onChange?.(normalizeCrop({ x, y, width, height }, videoWidth, videoHeight, min));
   };
   const onUp = () => {
-    if (drag.current) onCommit();
+    if (drag.current) onCommit?.();
     drag.current = null;
   };
 

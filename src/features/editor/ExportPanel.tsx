@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Banner, Button, Segmented, Select } from "../../components/controls";
-import { formatBitrate, formatBytes, formatDuration, formatTime } from "../../lib/format";
+import { fileName, formatBitrate, formatBytes, formatDuration, formatTime } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import {
   errorMessage,
@@ -20,8 +20,6 @@ import {
 } from "./model";
 import { EncodeOptions } from "../export/EncodeOptions";
 import { LIMITS } from "../../lib/limits";
-
-const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 const FORMATS: { value: QuickFormat; label: string }[] = [
   { value: "original", label: "Original" },
@@ -61,7 +59,6 @@ export function ExportPanel({
   const [problem, setProblem] = useState<AppError | null>(null);
   const x = state.x;
 
-  const update = setOpts;
   // A custom output path with another extension (the container changed, or GIF
   // was switched on or off) goes back to the default name.
   const ext = state.gif ? "gif" : x.container;
@@ -183,7 +180,7 @@ export function ExportPanel({
         {!state.gif && (
           <EncodeOptions
             value={x}
-            onChange={update}
+            onChange={setOpts}
             scope="editor"
             copy={{
               available: estimate?.canStreamCopy ?? false,

@@ -23,7 +23,7 @@ import {
 } from "../../components/controls";
 import { Button as UiButton } from "../../components/ui/button";
 import { Input } from "../../components/ui/misc";
-import { clamp, formatBytes, formatDate, formatDuration } from "../../lib/format";
+import { clamp, countOf, formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
@@ -50,7 +50,8 @@ import {
   type ClipView,
 } from "./clipView";
 import { ClipViewer } from "./ClipViewer";
-import { clipSrc, dragOut, unloadVideo } from "./media";
+import { clipSrc, unloadVideo } from "../../lib/media";
+import { dragOut } from "./media";
 import { useClips } from "./useClips";
 import { useEditor } from "../editor/editorStore";
 
@@ -278,9 +279,7 @@ export function ClipsPage({ open }: { open?: string | null }) {
               >
                 {selected ? "Done" : "Select"}
               </Button>
-              <span className="muted small">
-                {shown.length} clip{shown.length === 1 ? "" : "s"}
-              </span>
+              <span className="muted small">{countOf(shown.length, "clip")}</span>
               <div className="grid-size" title="Card size">
                 <Icon name="gridSmall" size={14} />
                 <Slider
@@ -420,7 +419,7 @@ export function ClipsPage({ open }: { open?: string | null }) {
       )}
       {confirmShrink && (
         <ConfirmDialog
-          title={`Shrink ${chosen.length} clip${chosen.length === 1 ? "" : "s"}?`}
+          title={`Shrink ${countOf(chosen.length, "clip")}?`}
           confirmLabel="Shrink"
           onConfirm={() => {
             setConfirmShrink(false);
@@ -453,7 +452,7 @@ export function ClipsPage({ open }: { open?: string | null }) {
       )}
       {confirmDelete && (
         <ConfirmDialog
-          title={`Delete ${chosen.length} clip${chosen.length === 1 ? "" : "s"}?`}
+          title={`Delete ${countOf(chosen.length, "clip")}?`}
           confirmLabel="Delete"
           onConfirm={() => {
             setConfirmDelete(false);

@@ -1,7 +1,7 @@
 // "Shrink old clips": re-encodes a clip in place (Save & override) with a smaller
 // encoding, keeping every audio track. The original goes to the Recycle Bin.
 
-import { formatBytes } from "../../lib/format";
+import { countOf, formatBytes } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ClipInfo, type ExportDefaults } from "../../lib/tauri/types";
 import { buildRequest, initialState } from "../editor/model";
@@ -166,7 +166,7 @@ export async function runShrink(
 
 /** One line about a finished run, e.g. "Freed 1.2 GB from 4 clips." */
 export function shrinkSummary(r: ShrinkRun): string {
-  const n = (k: number) => `${k} clip${k === 1 ? "" : "s"}`;
+  const n = (k: number) => countOf(k, "clip");
   return [
     r.shrunk > 0 ? `Freed ${formatBytes(r.saved)} from ${n(r.shrunk)}.` : "Nothing was shrunk.",
     r.skipped > 0 ? `${n(r.skipped)} already small.` : "",

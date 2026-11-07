@@ -180,8 +180,6 @@ export function Checkbox({
   );
 }
 
-export type { Option } from "../lib/options";
-
 export function Select<T extends string | number>({
   value,
   options,

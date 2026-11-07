@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button, Progress } from "../../components/controls";
-import { formatBytes } from "../../lib/format";
+import { fileName, formatBytes } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ExportProgress, type SaveEditMode } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
@@ -14,8 +14,6 @@ interface SaveJob {
   mode: SaveEditMode;
   progress: ExportProgress | null;
 }
-
-const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /**
  * The editor's save buttons (bottom of the export pane), both with the export

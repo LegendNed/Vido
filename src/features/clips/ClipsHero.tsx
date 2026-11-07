@@ -6,7 +6,8 @@ import { formatBytes, formatDate, formatDuration } from "../../lib/format";
 import type { ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { clipGame } from "./clipView";
-import { clipSrc, dragOut } from "./media";
+import { clipSrc } from "../../lib/media";
+import { dragOut } from "./media";
 
 /**
  * Store-style banner for the newest clip. The small thumbnail shows at once;

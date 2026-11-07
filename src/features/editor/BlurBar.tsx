@@ -1,5 +1,6 @@
 import { Icon } from "../../components/Icon";
 import { Button } from "../../components/controls";
+import { countOf } from "../../lib/format";
 
 /** Shown under the video while placing blur areas: Add, Remove, the count and Done. */
 export function BlurBar({
@@ -38,7 +39,7 @@ export function BlurBar({
       <span className="small muted">
         {count === 0
           ? "Hide names, chat or anything private"
-          : `${count} area${count === 1 ? "" : "s"} · click one to edit it`}
+          : `${countOf(count, "area")} · click one to edit it`}
       </span>
       <span className="spacer" />
       <Button small variant="primary" icon="check" title="Done (Enter)" onClick={onDone}>

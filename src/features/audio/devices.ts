@@ -9,6 +9,7 @@ import type {
   DeviceKind,
 } from "../../lib/tauri/types";
 import { LIMITS } from "../../lib/limits";
+import { countOf } from "../../lib/format";
 
 export const MAX_AUDIO_TRACKS = LIMITS.audio.maxTracks;
 const NAME_MAX = LIMITS.audio.trackNameChars;
@@ -177,8 +178,8 @@ export function trackSummary(audio: AudioSettings): string {
   const mix = audio.mixedTrack;
   const separate = audio.separateTracks && !(mix && n === 1);
   const total = (mix ? 1 : 0) + (separate ? n : 0);
-  const tracks = `${total} track${total === 1 ? "" : "s"}`;
-  const sources = `${n} source${n === 1 ? "" : "s"}`;
+  const tracks = countOf(total, "track");
+  const sources = countOf(n, "source");
   if (n === 1) return `${tracks}: ${on[0]?.name ?? ""}`;
   if (mix && separate) return `${tracks}: mix + ${sources}`;
   if (mix) return `${tracks}: mix of ${sources}`;

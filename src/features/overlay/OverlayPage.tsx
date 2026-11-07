@@ -22,6 +22,7 @@ import {
   type SaveSound,
 } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import { fileName } from "../../lib/format";
 
 const HUD_POSITIONS: Option<HudPosition>[] = [
   { value: "topLeft", label: "Top left" },
@@ -68,8 +69,6 @@ const SOUNDS = soundConfig.sounds.map((s) => ({
   value: s.id as SaveSound,
   label: s.label,
 }));
-
-const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 const label = (p: HudPosition) => HUD_POSITIONS.find((o) => o.value === p)?.label ?? p;
 
