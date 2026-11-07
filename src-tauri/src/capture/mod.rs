@@ -92,6 +92,9 @@ pub fn output_size(src_w: u32, src_h: u32, scale: ScalePreset, codec: VideoCodec
     (even(w), even(h))
 }
 
+/// Assumed when a display's refresh rate is unknown.
+pub const FALLBACK_REFRESH_HZ: f64 = 60.0;
+
 /// Picks the capture frame rate: a fixed setting, or the display refresh rate
 /// (NTSC-style rates like 59.94 are kept exact), capped at 144.
 pub fn resolve_fps(setting: u32, refresh_hz: f64) -> (i32, i32) {
@@ -101,7 +104,7 @@ pub fn resolve_fps(setting: u32, refresh_hz: f64) -> (i32, i32) {
     let r = if refresh_hz.is_finite() && refresh_hz >= 20.0 {
         refresh_hz.min(144.0)
     } else {
-        60.0
+        FALLBACK_REFRESH_HZ
     };
     let rounded = r.round();
     if (r - rounded).abs() > 0.02 && ((rounded * 1000.0 / 1001.0) - r).abs() < 0.02 {

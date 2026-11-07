@@ -341,7 +341,9 @@ fn resolve_target(s: &Settings) -> AppResult<(TargetSpec, String, bool)> {
                 .with_hint("Capture starts automatically when the window appears.")
             })?;
             let mon = enumerate::monitor_for_window(hwnd);
-            let refresh = mon.as_ref().map_or(60.0, |m| m.info.refresh_hz);
+            let refresh = mon
+                .as_ref()
+                .map_or(crate::capture::FALLBACK_REFRESH_HZ, |m| m.info.refresh_hz);
             let hdr = mon.is_some_and(|m| m.info.hdr);
             let name = if info.title.is_empty() {
                 info.exe.clone()

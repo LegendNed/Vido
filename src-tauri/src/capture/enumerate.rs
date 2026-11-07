@@ -136,10 +136,12 @@ pub fn monitors() -> Vec<MonitorEntry> {
                 ..Default::default()
             };
             let dev = windows::core::PCWSTR(mi.szDevice.as_ptr());
-            let refresh = if EnumDisplaySettingsW(dev, ENUM_CURRENT_SETTINGS, &mut dm).as_bool() {
+            let refresh = if EnumDisplaySettingsW(dev, ENUM_CURRENT_SETTINGS, &mut dm).as_bool()
+                && dm.dmDisplayFrequency > 1
+            {
                 f64::from(dm.dmDisplayFrequency)
             } else {
-                60.0
+                super::FALLBACK_REFRESH_HZ
             };
             let (adapter, hdr) = dxgi.get(&(h.0 as isize)).cloned().unwrap_or_default();
             let friendly = names
@@ -154,7 +156,7 @@ pub fn monitors() -> Vec<MonitorEntry> {
                     y: r.top,
                     width: (r.right - r.left).max(0) as u32,
                     height: (r.bottom - r.top).max(0) as u32,
-                    refresh_hz: if refresh > 1.0 { refresh } else { 60.0 },
+                    refresh_hz: refresh,
                     primary: mi.monitorInfo.dwFlags & 1 != 0,
                     hdr,
                     adapter,

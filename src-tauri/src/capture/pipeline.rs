@@ -275,8 +275,8 @@ fn init(cfg: &VideoConfig) -> AppResult<(Running, VideoInfo)> {
         fps,
         rate: Rate::Bitrate {
             kbps,
-            max_kbps: kbps * 3 / 2,
-            bufsize_kbps: kbps * 2,
+            max_kbps: 0,
+            bufsize_kbps: 0,
         },
         preset: cfg.capture.encoder_speed.preset(),
         realtime: true,
@@ -318,7 +318,7 @@ fn init(cfg: &VideoConfig) -> AppResult<(Running, VideoInfo)> {
         time_base: encoder.time_base(),
         params: Arc::new(encoder.params()?),
         encoder: encoder.name().to_string(),
-        codec_name: format!("{codec:?}").to_lowercase(),
+        codec_name: codec.ffmpeg_name().into(),
         capture_api: source.api(),
         bitrate_kbps: kbps,
         zero_copy: encoder.input == InputKind::D3D11,
@@ -471,9 +471,8 @@ fn run(
     let pacer = Pacer::new();
     let tb = r.encoder.time_base();
     let frame_hns = HNS_PER_SEC as f64 * f64::from(r.fps.den) / f64::from(r.fps.num);
-    let frame_ticks_in_tb = av::rescale(1, av::q(r.fps.den, r.fps.num), tb).max(1);
     let mut push = |p: &Packet| -> AppResult<()> {
-        buffer.push(NewPacket::encoded(stream, tb, p, frame_ticks_in_tb));
+        buffer.push(NewPacket::encoded(stream, tb, p));
         Ok(())
     };
 

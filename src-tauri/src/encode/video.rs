@@ -15,7 +15,8 @@ use crate::settings::{EncoderPreference, QualityPreset, VideoCodec};
 pub enum Rate {
     /// Constant quality on a 0–51 scale (lower = better), mapped per encoder.
     Quality(u32),
-    /// Average / peak bitrate in kbps; `bufsize_kbps` 0 = 2x average.
+    /// Average / peak bitrate in kbps; a peak of 0 is 1.5x the average, a
+    /// `bufsize_kbps` of 0 twice the average.
     Bitrate {
         kbps: u32,
         max_kbps: u32,

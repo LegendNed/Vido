@@ -75,15 +75,10 @@ pub struct NewPacket {
 }
 
 impl NewPacket {
-    /// Encoder output `p` (time base `tb`) for `stream`; `fallback_duration`
-    /// stands in when the encoder left the duration unset.
-    pub fn encoded(stream: u8, tb: AVRational, p: &av::Packet, fallback_duration: i64) -> Self {
+    /// Encoder output `p` (time base `tb`) for `stream`.
+    pub fn encoded(stream: u8, tb: AVRational, p: &av::Packet) -> Self {
         let us = av::q(1, 1_000_000);
-        let duration = if p.duration() > 0 {
-            p.duration()
-        } else {
-            fallback_duration
-        };
+        let duration = p.duration();
         Self {
             stream,
             pts: p.pts(),

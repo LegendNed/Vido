@@ -425,7 +425,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
                 let buffer = &c.buffer;
                 let s = stream;
                 enc.encode_interleaved(next_pos, &mix, &mut |p| {
-                    buffer.push(NewPacket::encoded(s, tb, p, 0));
+                    buffer.push(NewPacket::encoded(s, tb, p));
                     Ok(())
                 })?;
                 stream += 1;
@@ -435,7 +435,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
                 let buffer = &c.buffer;
                 let s = stream + i as u8;
                 enc.encode_interleaved(next_pos, &bufs[i], &mut |p| {
-                    buffer.push(NewPacket::encoded(s, tb, p, 0));
+                    buffer.push(NewPacket::encoded(s, tb, p));
                     Ok(())
                 })?;
             }
@@ -450,7 +450,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
         let s = stream;
         let buffer = &c.buffer;
         enc.flush(&mut |p| {
-            buffer.push(NewPacket::encoded(s, tb, p, 0));
+            buffer.push(NewPacket::encoded(s, tb, p));
             Ok(())
         })?;
         stream += 1;
@@ -460,7 +460,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
         let s = stream + i as u8;
         let buffer = &c.buffer;
         enc.flush(&mut |p| {
-            buffer.push(NewPacket::encoded(s, tb, p, 0));
+            buffer.push(NewPacket::encoded(s, tb, p));
             Ok(())
         })?;
     }
