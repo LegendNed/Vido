@@ -29,9 +29,14 @@ pub fn on_hotkey(app: &AppHandle, action: HotkeyAction) {
     }
 }
 
-fn report_error(app: &AppHandle, kind: &str, e: &AppError) {
-    events::toast(app, ToastKind::Error, e.message.clone());
-    events::issue(app, CaptureIssue::from_error(kind, e));
+/// Shows a failure on the overlay (`headline` / the error) and in the window.
+fn report_error(app: &AppHandle, kind: &str, headline: &str, e: &AppError) {
+    events::toast(ToastKind::Error, headline, Some(e.message.clone()));
+    let shown = AppError {
+        message: format!("{headline}: {}", e.message),
+        ..e.clone()
+    };
+    events::issue(app, CaptureIssue::from_error(kind, &shown));
 }
 
 /// The game for a clip saved now (see [`crate::games`]); only looked up when it
@@ -66,7 +71,7 @@ pub fn save(app: &AppHandle) {
             };
             match state.engine.save_clip(game_now(&state).as_deref()) {
                 Ok(clip) => after_save(&app, &state, &clip),
-                Err(e) => report_error(&app, "save-failed", &e),
+                Err(e) => report_error(&app, "save-failed", "Clip not saved", &e),
             }
         })
         .ok();
@@ -150,12 +155,12 @@ fn after_save(app: &AppHandle, state: &AppState, clip: &SavedClip) {
         // Re-encode-on-save: the clip is ready (sound, clipboard, ...) once the
         // re-encoded file is in the clips folder.
         events::toast(
-            app,
             ToastKind::Saved,
-            format!(
-                "{title} ({}) · re-encoding…",
+            title,
+            Some(format!(
+                "{} · re-encoding…",
                 crate::util::fmt_duration(clip.duration_sec)
-            ),
+            )),
         );
         reencode_saved(app, state, path, clip.duration_sec);
     } else {
@@ -190,9 +195,9 @@ fn clip_ready(
     };
     if popup {
         events::toast(
-            app,
             ToastKind::Saved,
-            ready_toast(title, duration_sec, copied),
+            title,
+            Some(ready_detail(duration_sec, copied)),
         );
     }
     if let Ok(info) = state.clips.info(path) {
@@ -211,12 +216,13 @@ fn clip_ready(
     }
 }
 
-fn ready_toast(title: &str, duration_sec: f64, copied: bool) -> String {
-    let text = format!("{title} ({})", crate::util::fmt_duration(duration_sec));
+/// The saved-clip popup's second line: "0:30 · ready to paste".
+fn ready_detail(duration_sec: f64, copied: bool) -> String {
+    let length = crate::util::fmt_duration(duration_sec);
     if copied {
-        format!("{text} · ready to paste")
+        format!("{length} · ready to paste")
     } else {
-        text
+        length
     }
 }
 
@@ -309,17 +315,18 @@ fn keep_staged(app: &AppHandle, state: &AppState, staged: &Path, duration_sec: f
     match move_to_output(state, staged) {
         Ok(path) => {
             if e.code != ErrorCode::Cancelled {
-                let e = AppError::new(
-                    e.code,
-                    format!("Re-encoding failed, kept the original clip: {}", e.message),
+                report_error(
+                    app,
+                    "reencode-failed",
+                    "Re-encoding failed, kept the original clip",
+                    e,
                 );
-                report_error(app, "reencode-failed", &e);
             }
             clip_ready(app, state, &path, duration_sec, "Clip saved", false);
         }
         Err(e2) => {
             tracing::error!("could not keep {}: {}", staged.display(), e2.message);
-            report_error(app, "reencode-failed", e);
+            report_error(app, "reencode-failed", "Re-encoding failed", e);
         }
     }
 }
@@ -460,9 +467,9 @@ pub fn toggle_pause(app: &AppHandle) {
                     crate::engine::BufferState::Paused => "Buffer paused",
                     _ => "Buffer running",
                 };
-                events::toast(&app, ToastKind::Info, text);
+                events::toast(ToastKind::Info, text, None);
             }
-            Err(e) => report_error(&app, "start-failed", &e),
+            Err(e) => report_error(&app, "start-failed", "Buffer not changed", &e),
         }
     });
 }
@@ -472,7 +479,7 @@ pub fn toggle_recording(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         if let Err(e) = toggle_recording_now(&app) {
-            report_error(&app, "recording-failed", &e);
+            report_error(&app, "recording-failed", "Recording failed", &e);
         }
     });
 }
@@ -481,10 +488,10 @@ pub fn toggle_recording(app: &AppHandle) {
 pub fn toggle_recording_now(app: &AppHandle) -> AppResult<()> {
     let state = app.state::<AppState>();
     match state.engine.toggle_recording(game_now(&state).as_deref())? {
-        None => events::toast(app, ToastKind::Recording, "Recording…"),
+        None => events::toast(ToastKind::Recording, "Recording…", None),
         Some(path) => {
             state.clips.set_last_saved(&path);
-            events::toast(app, ToastKind::Saved, "Recording saved");
+            events::toast(ToastKind::Saved, "Recording saved", None);
             if let Ok(info) = state.clips.info(&path) {
                 events::emit(app, events::CLIP_SAVED, info);
             }
@@ -504,7 +511,7 @@ pub fn open_last_clip(app: &AppHandle) {
         Some(p) => {
             let _ = app.opener().open_path(p.to_string_lossy(), None::<&str>);
         }
-        None => events::toast(app, ToastKind::Info, "No clips yet"),
+        None => events::toast(ToastKind::Info, "No clips yet", None),
     }
 }
 
@@ -512,7 +519,7 @@ pub fn open_editor_last(app: &AppHandle) {
     match last_clip(app) {
         Some(p) => ui::open_editor(app, &p),
         None => {
-            events::toast(app, ToastKind::Info, "No clips yet");
+            events::toast(ToastKind::Info, "No clips yet", None);
             ui::show_main(app, Some("clips"));
         }
     }
@@ -550,7 +557,7 @@ pub fn export_events(app: AppHandle) -> crate::export::manager::EventSink {
         ExportEvent::Progress(p) => events::emit(&app, events::EXPORT_PROGRESS, p),
         ExportEvent::Completed { result: r, toast } => {
             if toast {
-                events::toast(&app, ToastKind::Saved, "Export finished");
+                events::toast(ToastKind::Saved, "Export finished", None);
             }
             if let Some(state) = app.try_state::<AppState>() {
                 state.clips.invalidate(Path::new(&r.output_path));
@@ -677,10 +684,7 @@ mod tests {
 
     #[test]
     fn saved_toast_mentions_the_clipboard() {
-        assert_eq!(ready_toast("Clip saved", 29.6, false), "Clip saved (0:30)");
-        assert_eq!(
-            ready_toast("Clip ready", 30.0, true),
-            "Clip ready (0:30) · ready to paste"
-        );
+        assert_eq!(ready_detail(29.6, false), "0:30");
+        assert_eq!(ready_detail(30.0, true), "0:30 · ready to paste");
     }
 }

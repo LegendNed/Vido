@@ -46,7 +46,7 @@ const WM_REDRAW: u32 = WM_APP + 1;
 const TOAST_TIMER: usize = 1;
 const TOAST_MS: u32 = 3000;
 /// What the Preview button on the Overlay page shows.
-pub const PREVIEW_TEXT: &str = "Clip saved (0:30) · ready to paste";
+const PREVIEW: (&str, &str) = ("Clip saved", "0:30 · ready to paste");
 
 /// Geometry in DIPs at Medium size (scaled by the monitor's DPI and the size setting).
 const CARD_H: f64 = 60.0;
@@ -116,7 +116,8 @@ struct Model {
 #[derive(Clone, Debug, PartialEq)]
 struct Toast {
     kind: ToastKind,
-    text: String,
+    title: String,
+    subtitle: Option<String>,
     /// Shown even with popups off (the Overlay page's Preview button).
     forced: bool,
 }
@@ -169,7 +170,7 @@ pub fn set_status(s: &BufferStatus) {
 }
 
 /// Pops up a short message (if popups are on) for a few seconds.
-pub fn toast(kind: ToastKind, text: &str) {
+pub fn toast(kind: ToastKind, title: String, subtitle: Option<String>) {
     {
         let mut m = hud().model.lock();
         if !m.popup {
@@ -177,7 +178,8 @@ pub fn toast(kind: ToastKind, text: &str) {
         }
         m.toast = Some(Toast {
             kind,
-            text: text.to_owned(),
+            title,
+            subtitle,
             forced: false,
         });
     }
@@ -188,7 +190,8 @@ pub fn toast(kind: ToastKind, text: &str) {
 pub fn preview() {
     hud().model.lock().toast = Some(Toast {
         kind: ToastKind::Saved,
-        text: PREVIEW_TEXT.to_owned(),
+        title: PREVIEW.0.to_owned(),
+        subtitle: Some(PREVIEW.1.to_owned()),
         forced: true,
     });
     show_toast();
@@ -320,41 +323,13 @@ enum View {
     Dot([u8; 3]),
 }
 
-/// Splits a toast text into title and subtitle: "Clip saved (0:30) · ready to
-/// paste" → "Clip saved" / "0:30 · ready to paste"; "A · B" and "A: B" → "A" / "B".
-fn split_toast(text: &str) -> (String, Option<String>) {
-    if let Some((title, rest)) = text.split_once(" (") {
-        if let Some((inner, after)) = rest.split_once(')') {
-            let after = after.trim_start();
-            if !inner.is_empty()
-                && inner.len() <= 12
-                && (after.is_empty() || after.starts_with('·'))
-            {
-                let after = after.trim_start_matches('·').trim();
-                let sub = if after.is_empty() {
-                    inner.to_owned()
-                } else {
-                    format!("{inner} · {after}")
-                };
-                return (title.to_owned(), Some(sub));
-            }
-        }
-    }
-    // "What happened: details" (errors) reads best on two lines too.
-    match text.split_once(" · ").or_else(|| text.split_once(": ")) {
-        Some((a, b)) => (a.to_owned(), Some(b.to_owned())),
-        None => (text.to_owned(), None),
-    }
-}
-
 /// What the window shows: a popup, the permanent dot, or nothing (hidden).
 fn content(m: &Model) -> Option<View> {
     if let Some(t) = m.toast.as_ref().filter(|t| m.popup || t.forced) {
-        let (title, subtitle) = split_toast(&t.text);
         return Some(View::Popup {
             kind: t.kind,
-            title,
-            subtitle,
+            title: t.title.clone(),
+            subtitle: t.subtitle.clone(),
         });
     }
     if !m.overlay {
@@ -748,38 +723,11 @@ mod tests {
         assert!(triangle_cover(15.0, 20.0, r) > 0.99);
     }
 
-    #[test]
-    fn toast_text_splits_into_title_and_subtitle() {
-        let split = |t: &str| split_toast(t);
-        assert_eq!(
-            split(PREVIEW_TEXT),
-            ("Clip saved".into(), Some("0:30 · ready to paste".into()))
-        );
-        assert_eq!(
-            split("Clip saved (1:05) · re-encoding…"),
-            ("Clip saved".into(), Some("1:05 · re-encoding…".into()))
-        );
-        assert_eq!(
-            split("Clip saved (0:30)"),
-            ("Clip saved".into(), Some("0:30".into()))
-        );
-        assert_eq!(split("Buffer paused"), ("Buffer paused".into(), None));
-        assert_eq!(split("A · B"), ("A".into(), Some("B".into())));
-        // Parentheses inside a longer message are left alone; errors split at the colon.
-        let long = "Re-encoding failed, kept the original clip: no encoder (h264_amf) available";
-        assert_eq!(
-            split(long),
-            (
-                "Re-encoding failed, kept the original clip".into(),
-                Some("no encoder (h264_amf) available".into())
-            )
-        );
-    }
-
     fn saved(forced: bool) -> Option<Toast> {
         Some(Toast {
             kind: ToastKind::Saved,
-            text: PREVIEW_TEXT.into(),
+            title: PREVIEW.0.into(),
+            subtitle: Some(PREVIEW.1.into()),
             forced,
         })
     }
@@ -884,13 +832,10 @@ mod tests {
             title: "Recording started".into(),
             subtitle: None,
         };
-        let (title, subtitle) = split_toast(
-            "Re-encoding failed, kept the original clip: no hardware encoder available for HEVC",
-        );
         let err = View::Popup {
             kind: ToastKind::Error,
-            title,
-            subtitle,
+            title: "Re-encoding failed, kept the original clip".into(),
+            subtitle: Some("no hardware encoder available for HEVC".into()),
         };
         for (theme, pal) in [("dark", DARK), ("light", LIGHT)] {
             for (name, view, scale) in [

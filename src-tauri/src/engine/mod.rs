@@ -34,7 +34,33 @@ use crate::error::{AppError, AppResult, ErrorCode};
 /// The buffer doesn't run with less free space than this on the clips or buffer
 /// drive (clips, recordings and disk buffers would fill it up).
 pub const MIN_FREE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
-const LOW_DISK: &str = "Less than 10 GB free";
+
+const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
+
+/// What a buffer warning is about: each kind is shown at most once and
+/// replaced or cleared by kind, whatever its text says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Warning {
+    LowDisk,
+    Hdr,
+    BlackFrames,
+}
+
+/// Sets (or with `None` clears) the warning of `kind`; returns whether it changed.
+fn set_warning(warnings: &mut Vec<(Warning, String)>, kind: Warning, msg: Option<String>) -> bool {
+    let before = warnings
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map(|(_, m)| m.clone());
+    if before == msg {
+        return false;
+    }
+    warnings.retain(|(k, _)| *k != kind);
+    if let Some(m) = msg {
+        warnings.push((kind, m));
+    }
+    true
+}
 
 /// "Less than 10 GB free on C: (3.2 GB left)".
 fn low_disk_message(dir: &Path, free: u64) -> String {
@@ -44,8 +70,9 @@ fn low_disk_message(dir: &Path, free: u64) -> String {
         .map(|c| c.as_os_str().to_string_lossy().into_owned())
         .unwrap_or_else(|| dir.display().to_string());
     format!(
-        "{LOW_DISK} on {drive} ({:.1} GB left)",
-        free as f64 / (1024.0 * 1024.0 * 1024.0)
+        "Less than {:.0} GB free on {drive} ({:.1} GB left)",
+        MIN_FREE_BYTES as f64 / GIB,
+        free as f64 / GIB
     )
 }
 use crate::events::{self, CaptureIssue, Severity};
@@ -152,7 +179,7 @@ struct State {
     session: Option<Session>,
     settings: Settings,
     error: Option<AppError>,
-    warnings: Vec<String>,
+    warnings: Vec<(Warning, String)>,
     next_retry: Option<Instant>,
     recording: Option<Recording>,
     black_warned: bool,
@@ -169,7 +196,11 @@ struct Inner {
     meters: AtomicBool,
     shutting_down: AtomicBool,
     last_save: Mutex<Option<LastSave>>,
+    /// Called with every published status (tray, overlay; see [`Engine::on_status`]).
+    status_listeners: Mutex<Vec<StatusListener>>,
 }
+
+type StatusListener = Box<dyn Fn(&BufferStatus) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Engine {
@@ -369,6 +400,7 @@ impl Engine {
             meters: AtomicBool::new(false),
             shutting_down: AtomicBool::new(false),
             last_save: Mutex::new(None),
+            status_listeners: Mutex::new(Vec::new()),
         });
         let engine = Self { inner };
         engine.clean_stale_buffers();
@@ -397,11 +429,7 @@ impl Engine {
             }
             crate::util::catch_panic("engine housekeeping", || {
                 if let Some(why) = self.check_disk() {
-                    events::toast(
-                        &self.inner.app,
-                        events::ToastKind::Error,
-                        format!("Buffer stopped: {why}"),
-                    );
+                    events::toast(events::ToastKind::Error, "Buffer stopped", Some(why));
                 }
                 games.tick(self);
             });
@@ -436,17 +464,11 @@ impl Engine {
     }
 
     fn set_low_disk_warning(&self, msg: Option<&str>) {
-        let changed = {
-            let mut st = self.inner.state.lock();
-            let before = st.warnings.len();
-            st.warnings.retain(|w| !w.starts_with(LOW_DISK));
-            let removed = st.warnings.len() != before;
-            if let Some(m) = msg {
-                st.warnings
-                    .push(format!("{m}. Buffering is off until there is more room."));
-            }
-            removed || msg.is_some()
-        };
+        let changed = set_warning(
+            &mut self.inner.state.lock().warnings,
+            Warning::LowDisk,
+            msg.map(|m| format!("{m}. Buffering is off until there is more room.")),
+        );
         if changed {
             self.emit_status();
         }
@@ -535,7 +557,7 @@ impl Engine {
                 st.next_retry = None;
                 st.black_warned = false;
                 st.lost_audio.clear();
-                st.warnings.retain(|w| w.starts_with("HDR"));
+                st.warnings.retain(|(k, _)| *k == Warning::Hdr);
                 Ok(())
             }
             Err(e) => {
@@ -564,13 +586,14 @@ impl Engine {
     fn build_session(&self, s: &Settings) -> AppResult<Session> {
         let (target, source_name, hdr) = resolve_target(s)?;
         {
-            let mut st = self.inner.state.lock();
-            st.warnings.retain(|w| !w.starts_with("HDR"));
-            if hdr {
-                st.warnings.push(
-                    "HDR is on for this display; Vido records in SDR, so colours may look different.".into(),
-                );
-            }
+            set_warning(
+                &mut self.inner.state.lock().warnings,
+                Warning::Hdr,
+                hdr.then(|| {
+                    "HDR is on for this display; Vido records in SDR, so colours may look different."
+                        .into()
+                }),
+            );
         }
         let clock = Arc::new(SessionClock::new());
         let buffer = self.inner.buffer.clone();
@@ -960,7 +983,7 @@ impl Engine {
                 elapsed_seconds: r.elapsed().as_secs_f64(),
                 path: r.final_path.to_string_lossy().into_owned(),
             }),
-            warnings: st.warnings.clone(),
+            warnings: st.warnings.iter().map(|(_, m)| m.clone()).collect(),
             error: st.error.clone(),
         };
         if let Some(s) = &st.session {
@@ -980,11 +1003,18 @@ impl Engine {
         status
     }
 
+    /// Publishes the current status: to the listeners, then to the windows.
     pub fn emit_status(&self) {
         let s = self.status();
-        crate::tray::update(&self.inner.app, &s);
-        crate::hud::set_status(&s);
+        for f in self.inner.status_listeners.lock().iter() {
+            f(&s);
+        }
         events::emit(&self.inner.app, events::BUFFER_STATUS, s);
+    }
+
+    /// Calls `f` with every status the engine publishes.
+    pub fn on_status(&self, f: impl Fn(&BufferStatus) + Send + Sync + 'static) {
+        self.inner.status_listeners.lock().push(Box::new(f));
     }
 
     // ------------------------------------------------------------------
@@ -1056,7 +1086,7 @@ impl Engine {
                     if black && !st.black_warned {
                         st.black_warned = true;
                         let msg = "The captured image has been black for several seconds.";
-                        st.warnings.push(msg.into());
+                        set_warning(&mut st.warnings, Warning::BlackFrames, Some(msg.into()));
                         issues.push(
                             CaptureIssue::new(Severity::Warning, "black-frames", msg).hint(
                                 "Games in exclusive fullscreen cannot be captured by Windows' capture APIs. \
@@ -1065,7 +1095,7 @@ impl Engine {
                         );
                     } else if !black && st.black_warned {
                         st.black_warned = false;
-                        st.warnings.retain(|w| !w.starts_with("The captured image"));
+                        set_warning(&mut st.warnings, Warning::BlackFrames, None);
                     }
                     // Audio devices that disappeared.
                     let statuses = s.audio.statuses();
@@ -1139,7 +1169,6 @@ mod tests {
     fn low_disk_message_names_the_drive() {
         let m = low_disk_message(Path::new(r"D:\Clips\Vido"), 3 * 1024 * 1024 * 1024 + 1);
         assert_eq!(m, "Less than 10 GB free on D: (3.0 GB left)");
-        assert!(m.starts_with(LOW_DISK));
     }
 
     #[test]

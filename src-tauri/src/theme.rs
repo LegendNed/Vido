@@ -13,6 +13,8 @@ use windows::UI::ViewManagement::{UIColorType, UISettings};
 static DARK: AtomicBool = AtomicBool::new(true);
 /// The settings object whose `ColorValuesChanged` subscription lives for the whole process.
 static WATCHER: OnceLock<(UISettings, i64)> = OnceLock::new();
+/// Called when the app mode changes.
+static ON_CHANGE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 
 /// Whether Windows apps are in dark mode (as of the last read).
 pub fn is_dark() -> bool {
@@ -22,7 +24,8 @@ pub fn is_dark() -> bool {
 /// Reads the app mode and follows changes for the app lifetime. WinRT runs on its
 /// own MTA thread (the UI thread is STA); this waits briefly for the first read so
 /// windows created right afterwards already get the right background.
-pub fn start_watcher() {
+pub fn start_watcher(on_change: impl Fn() + Send + Sync + 'static) {
+    let _ = ON_CHANGE.set(Box::new(on_change));
     let (tx, rx) = crossbeam_channel::bounded::<()>(1);
     let spawned = std::thread::Builder::new()
         .name("vido-theme".into())
@@ -64,7 +67,9 @@ fn update(ui: &UISettings) {
         let sum = u16::from(bg.R) + u16::from(bg.G) + u16::from(bg.B);
         let dark = sum < 384;
         if DARK.swap(dark, Ordering::Relaxed) != dark {
-            crate::hud::redraw();
+            if let Some(f) = ON_CHANGE.get() {
+                f();
+            }
         }
     }
 }

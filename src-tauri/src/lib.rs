@@ -117,6 +117,11 @@ fn setup(
     actions::recover_staged(&handle.state::<AppState>());
 
     tray::create(&handle)?;
+    {
+        let h2 = handle.clone();
+        engine.on_status(move |s| tray::update(&h2, s));
+        engine.on_status(hud::set_status);
+    }
     effects::apply(&handle, None, &settings);
 
     // Audio device hot-plug / default changes. The watcher lives on its own MTA
@@ -181,7 +186,7 @@ fn setup(
 
     // Light/dark mode, read before the first window so it starts with the right
     // background.
-    theme::start_watcher();
+    theme::start_watcher(hud::redraw);
 
     // Only a start with Windows (`--minimized`, from the autostart entry) stays in
     // the tray, and only with "Start minimized" on: opening Vido yourself (also
