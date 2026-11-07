@@ -209,10 +209,13 @@ struct Inner {
     status_listeners: Mutex<Vec<StatusListener>>,
     /// Called when the engine stops the buffer on its own (see [`Engine::on_alert`]).
     alert_listeners: Mutex<Vec<AlertListener>>,
+    /// Called with every recording that ended, however it ended.
+    recording_listeners: Mutex<Vec<RecordingListener>>,
 }
 
 type StatusListener = Box<dyn Fn(&BufferStatus) + Send + Sync>;
 type AlertListener = Box<dyn Fn(&str, &str) + Send + Sync>;
+type RecordingListener = Box<dyn Fn(&AppResult<PathBuf>) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Engine {
@@ -400,6 +403,7 @@ impl Engine {
             last_save: Mutex::new(None),
             status_listeners: Mutex::new(Vec::new()),
             alert_listeners: Mutex::new(Vec::new()),
+            recording_listeners: Mutex::new(Vec::new()),
         });
         let engine = Self { inner };
         engine.clean_stale_buffers();
@@ -703,7 +707,7 @@ impl Engine {
             (st.session.take(), st.recording.take())
         };
         if let Some(r) = rec {
-            let _ = self.finish_recording(r);
+            self.finish_recording(r);
         }
         if let Some(s) = session {
             drop(s.video);
@@ -902,14 +906,14 @@ impl Engine {
         }
     }
 
-    /// Starts or stops manual recording (into `game`'s folder). Returns the
-    /// finished file when stopping.
-    pub fn toggle_recording(&self, game: Option<&str>) -> AppResult<Option<PathBuf>> {
+    /// Starts or stops manual recording (into `game`'s folder); `true` when it
+    /// started. A stopped recording goes to [`Self::on_recording_finished`].
+    pub fn toggle_recording(&self, game: Option<&str>) -> AppResult<bool> {
         let existing = self.inner.state.lock().recording.take();
         if let Some(r) = existing {
-            let out = self.finish_recording(r);
+            self.finish_recording(r);
             self.emit_status();
-            return out.map(Some);
+            return Ok(false);
         }
         let settings = {
             let st = self.inner.state.lock();
@@ -939,16 +943,18 @@ impl Engine {
         let rec = Recording::start(&self.inner.buffer, path, settings.saving.container)?;
         self.inner.state.lock().recording = Some(rec);
         self.emit_status();
-        Ok(None)
+        Ok(true)
     }
 
-    fn finish_recording(&self, r: Recording) -> AppResult<PathBuf> {
+    fn finish_recording(&self, r: Recording) {
         let out = r.stop();
         match &out {
             Ok(p) => tracing::info!("recording saved: {}", p.display()),
             Err(e) => tracing::error!("recording failed: {}", e.message),
         }
-        out
+        for f in self.inner.recording_listeners.lock().iter() {
+            f(&out);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1012,6 +1018,12 @@ impl Engine {
     /// Calls `f` with every status the engine publishes.
     pub fn on_status(&self, f: impl Fn(&BufferStatus) + Send + Sync + 'static) {
         self.inner.status_listeners.lock().push(Box::new(f));
+    }
+
+    /// Calls `f` with every recording that ended: stopped by the user, by the
+    /// engine stopping, or by the buffer restarting.
+    pub fn on_recording_finished(&self, f: impl Fn(&AppResult<PathBuf>) + Send + Sync + 'static) {
+        self.inner.recording_listeners.lock().push(Box::new(f));
     }
 
     /// Calls `f(title, detail)` when the engine stops the buffer on its own
@@ -1134,7 +1146,7 @@ impl Engine {
             }
         }
         if let Some(r) = ended_recording {
-            let _ = self.finish_recording(r);
+            self.finish_recording(r);
             self.emit_status();
         }
         if let Some(e) = self.inner.buffer.take_write_error() {

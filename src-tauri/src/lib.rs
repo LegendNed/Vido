@@ -125,6 +125,8 @@ fn setup(
         engine.on_alert(|title, detail| {
             hud::toast(hud::ToastKind::Error, title, Some(detail.to_owned()));
         });
+        let h3 = handle.clone();
+        engine.on_recording_finished(move |out| actions::recording_finished(&h3, out));
     }
     effects::apply(&handle, None, &settings);
 

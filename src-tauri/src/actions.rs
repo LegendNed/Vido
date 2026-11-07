@@ -480,21 +480,32 @@ pub fn toggle_recording(app: &AppHandle) {
     });
 }
 
-/// Starts or stops a manual recording, with its toast and clip events.
+/// Starts or stops a manual recording (see [`recording_finished`] for the end).
 pub fn toggle_recording_now(app: &AppHandle) -> AppResult<()> {
     let state = app.state::<AppState>();
-    match state.engine.toggle_recording(game_now(&state).as_deref())? {
-        None => hud::toast(ToastKind::Recording, "Recording…", None),
-        Some(path) => {
-            state.clips.set_last_saved(&path);
+    if state.engine.toggle_recording(game_now(&state).as_deref())? {
+        hud::toast(ToastKind::Recording, "Recording…", None);
+    }
+    Ok(())
+}
+
+/// A recording ended, however it ended: it becomes the last clip, or the
+/// failure is reported.
+pub fn recording_finished(app: &AppHandle, out: &AppResult<std::path::PathBuf>) {
+    let Some(state) = app.try_state::<AppState>() else {
+        return;
+    };
+    match out {
+        Ok(path) => {
+            state.clips.set_last_saved(path);
             hud::toast(ToastKind::Saved, "Recording saved", None);
-            if let Ok(info) = state.clips.info(&path) {
+            if let Ok(info) = state.clips.info(path) {
                 events::emit(app, events::CLIP_SAVED, info);
             }
             events::emit(app, events::CLIPS_CHANGED, ());
         }
+        Err(e) => report_error(app, "recording-failed", "Recording failed", e),
     }
-    Ok(())
 }
 
 fn last_clip(app: &AppHandle) -> Option<std::path::PathBuf> {
