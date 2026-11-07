@@ -25,7 +25,6 @@ import { Button as UiButton } from "../../components/ui/button";
 import { Input } from "../../components/ui/misc";
 import { clamp, formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
-import { useEvent } from "../../lib/tauri/events";
 import { errorMessage, type ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import {
@@ -35,7 +34,7 @@ import {
   shrinkRun,
   shrinkSummary,
   type ShrinkLevel,
-} from "../storage/shrink";
+} from "./shrink";
 import { ClipActions } from "./ClipActions";
 import { ClipsHero } from "./ClipsHero";
 import {
@@ -52,11 +51,11 @@ import {
 } from "./clipView";
 import { ClipViewer } from "./ClipViewer";
 import { clipSrc, dragOut, unloadVideo } from "./media";
+import { useClips } from "./useClips";
 
 /** `open`: a clip to show in the viewer right away (e.g. picked on the Overview page). */
 export function ClipsPage({ open }: { open?: string | null }) {
-  const [clips, setClips] = useState<ClipInfo[] | null>(null);
-  const [reload, setReload] = useState(0);
+  const { clips, reload: load } = useClips();
   /** Path of the clip open in the viewer. */
   const [viewing, setViewing] = useState<string | null>(open ?? null);
   const notify = useApp((s) => s.notify);
@@ -85,30 +84,6 @@ export function ClipsPage({ open }: { open?: string | null }) {
       return next;
     });
   };
-
-  useEffect(() => {
-    let alive = true;
-    commands.listClips().then(
-      (c) => {
-        if (!alive) return;
-        setClips(c);
-        // Close the viewer if its clip is gone (deleted or renamed elsewhere).
-        setViewing((v) => (v !== null && c.some((x) => x.path === v) ? v : null));
-      },
-      (e: unknown) => {
-        if (!alive) return;
-        notify("error", "Could not list clips", errorMessage(e));
-        setClips([]);
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [reload, notify]);
-  const load = () => {
-    setReload((n) => n + 1);
-  };
-  useEvent("clips-changed", load);
 
   const act = async (fn: () => Promise<unknown>) => {
     try {

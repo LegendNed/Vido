@@ -6,7 +6,6 @@ import { Icon } from "../../components/Icon";
 import { Badge, Button, Progress, Segmented, Select, Spinner } from "../../components/controls";
 import { formatBytes, formatDate, formatDuration } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
-import { useEvent } from "../../lib/tauri/events";
 import { errorMessage, type ClipInfo, type DiskSpace } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { clipGame } from "../clips/clipView";
@@ -18,7 +17,8 @@ import {
   SHRINK_LEVELS,
   worthShrinking,
   type ShrinkLevel,
-} from "./shrink";
+} from "../clips/shrink";
+import { useClips } from "../clips/useClips";
 
 /** Rows in "Biggest clips". */
 const BIGGEST = 8;
@@ -33,9 +33,8 @@ const TOP_GAMES = 5;
  * biggest clips, and "Shrink old clips" (re-encode older clips in place).
  */
 export function StoragePage({ openClip }: { openClip: (path: string) => void }) {
-  const [clips, setClips] = useState<ClipInfo[] | null>(null);
+  const { clips, reload: load } = useClips();
   const [disk, setDisk] = useState<DiskSpace | null>(null);
-  const [reload, setReload] = useState(0);
   // "Older than" counts from when the page was opened.
   const [now] = useState(() => Date.now());
   const [allGames, setAllGames] = useState(false);
@@ -52,16 +51,6 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
 
   useEffect(() => {
     let alive = true;
-    commands.listClips().then(
-      (c) => {
-        if (alive) setClips(c);
-      },
-      (e: unknown) => {
-        if (!alive) return;
-        notify("error", "Could not list clips", errorMessage(e));
-        setClips([]);
-      },
-    );
     commands.getDiskSpace().then(
       (d) => {
         if (alive) setDisk(d);
@@ -73,14 +62,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
     return () => {
       alive = false;
     };
-  }, [reload, notify, run?.done]); // also when a shrink run ends
-  const load = () => {
-    setReload((n) => n + 1);
-  };
-  useEvent("clips-changed", () => {
-    // A shrink run replaces clips one by one; refresh once it is over.
-    if (!shrinkRun.get() || shrinkRun.get()?.done) load();
-  });
+  }, [clips]);
 
   const total = useMemo(() => (clips ?? []).reduce((n, c) => n + c.sizeBytes, 0), [clips]);
   const games = useMemo(() => {
@@ -275,7 +257,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
                     small
                     variant="ghost"
                     icon="trash"
-                    title="Delete (to the Recycle Bin)"
+                    title="Delete from disk"
                     onClick={() => {
                       setDeleting(c);
                     }}
@@ -362,7 +344,7 @@ export function StoragePage({ openClip }: { openClip: (path: string) => void }) 
             setDeleting(null);
           }}
         >
-          It goes to the Recycle Bin.
+          The file is deleted from disk.
         </ConfirmDialog>
       )}
       {confirmShrink && (

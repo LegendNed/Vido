@@ -1,17 +1,14 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
 
 import { Icon } from "../../components/Icon";
 import { Badge, Button, Field, Keys, Section, Segmented, Toggle } from "../../components/controls";
 import { formatBytes, formatTime } from "../../lib/format";
-import { commands } from "../../lib/tauri/commands";
-import { useEvent } from "../../lib/tauri/events";
-import type { ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { directionOf, setDeviceChecked } from "../audio/devices";
 import LENGTHS from "../../../config/clip-lengths.json";
 import type { Destination } from "../main/pages";
 import { bufferLabel, bufferTone, isStopped, useBufferActions } from "../buffer/bufferStatus";
+import { useClips } from "../clips/useClips";
 
 function lengthLabel(s: number): string {
   return s < 60 || s % 60 !== 0 ? `${s} s` : `${s / 60} min`;
@@ -32,20 +29,8 @@ export function OverviewPage({
   const status = useApp((s) => s.status);
   const settings = useApp((s) => s.settings);
   const update = useApp((s) => s.update);
-  const [clips, setClips] = useState<ClipInfo[]>([]);
+  const clips = useClips().clips?.slice(0, 4) ?? [];
   const act = useBufferActions();
-
-  const loadClips = useCallback(() => {
-    commands.listClips().then(
-      (c) => {
-        setClips(c.slice(0, 4));
-      },
-      () => undefined,
-    );
-  }, []);
-  useEffect(loadClips, [loadClips]);
-  useEvent("clips-changed", loadClips);
-  useEvent("clip-saved", loadClips);
 
   if (!settings) return null;
 
