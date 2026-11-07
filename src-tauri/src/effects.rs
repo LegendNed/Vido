@@ -6,6 +6,7 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::events;
+use crate::events::Severity;
 use crate::hotkeys::HotkeyManager;
 use crate::settings::{LogLevel, Settings};
 use crate::state::AppState;
@@ -39,7 +40,12 @@ pub fn apply(app: &AppHandle, old: Option<&Settings>, new: &Settings) {
         if al.is_enabled().unwrap_or(!want) != want {
             let r = if want { al.enable() } else { al.disable() };
             if let Err(e) = r {
-                tracing::warn!("autostart: {e}");
+                problem(
+                    app,
+                    "Start with Windows could not be changed",
+                    e.to_string(),
+                    "Check Settings › Apps › Startup in Windows.",
+                );
             }
         }
     }
@@ -51,11 +57,21 @@ pub fn apply(app: &AppHandle, old: Option<&Settings>, new: &Settings) {
     if changed!(saving.output_dir) {
         let dir = state.paths.output_dir(new);
         if let Err(e) = std::fs::create_dir_all(&dir) {
-            tracing::warn!("cannot create the clips folder {}: {e}", dir.display());
+            problem(
+                app,
+                "The clips folder could not be created",
+                format!("{}: {e}", dir.display()),
+                "Choose another output folder in Settings › Saving.",
+            );
         }
         // The webview may only load clips (players, thumbnails) from allowed folders.
         if let Err(e) = app.asset_protocol_scope().allow_directory(&dir, true) {
-            tracing::warn!("cannot allow the clips folder in the webview: {e}");
+            problem(
+                app,
+                "Clips in this folder can't be played in Vido",
+                e.to_string(),
+                "Choose another output folder in Settings › Saving.",
+            );
         }
         if old.is_some() {
             crate::clips::watch::folder_changed();
@@ -70,4 +86,13 @@ pub fn apply(app: &AppHandle, old: Option<&Settings>, new: &Settings) {
     if old.is_some() {
         state.engine.apply_settings(new);
     }
+}
+
+/// A setting that could not take effect: logged, and shown in the main window.
+fn problem(app: &AppHandle, what: &str, detail: String, hint: &str) {
+    events::issue(
+        app,
+        events::CaptureIssue::new(Severity::Warning, "settings", format!("{what} ({detail})"))
+            .hint(hint),
+    );
 }
