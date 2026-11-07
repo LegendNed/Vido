@@ -2,13 +2,14 @@
 import type { AppError } from "./AppError";
 import type { AudioTrackStatus } from "./AudioTrackStatus";
 import type { BufferState } from "./BufferState";
+import type { BufferStorage } from "./BufferStorage";
 import type { RecordingStatus } from "./RecordingStatus";
 
 export type BufferStatus = { state: BufferState, bufferedSeconds: number, targetSeconds: number, sizeBytes: number, 
 /**
- * `memory` or `disk`.
+ * Where the buffer is kept (`memory` or `disk`, never `auto`).
  */
-storage: string, source?: string, captureApi?: string, encoder?: string, 
+storage: BufferStorage, source?: string, captureApi?: string, encoder?: string, 
 /**
  * Captured frames go to the encoder without leaving the GPU.
  */

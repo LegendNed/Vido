@@ -78,7 +78,10 @@ fn low_disk_message(dir: &Path, free: u64) -> String {
 use crate::events::{self, CaptureIssue, Severity};
 use crate::export::remux::write_snapshot;
 use crate::paths::AppPaths;
-use crate::settings::{BufferStorage, CaptureMode, SaveMode, Settings};
+use crate::settings::{
+    AdvancedSettings, AudioSettings, BufferStorage, CaptureMode, CaptureSettings, LogLevel,
+    SaveMode, Settings,
+};
 use recording::Recording;
 
 #[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,8 +114,8 @@ pub struct BufferStatus {
     pub target_seconds: u32,
     #[ts(type = "number")]
     pub size_bytes: u64,
-    /// `memory` or `disk`.
-    pub storage: String,
+    /// Where the buffer is kept (`memory` or `disk`, never `auto`).
+    pub storage: BufferStorage,
     #[ts(optional)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
@@ -167,7 +170,7 @@ struct Session {
     video: VideoPipeline,
     audio: AudioEngine,
     source_name: String,
-    storage_label: &'static str,
+    storage: BufferStorage,
 }
 
 struct State {
@@ -214,46 +217,31 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(3);
 
 /// Settings changes that require a new capture session (vs. live updates).
 pub fn restart_required(old: &Settings, new: &Settings) -> bool {
-    let (oc, nc) = (&old.capture, &new.capture);
-    let capture_changed = oc.mode != nc.mode
-        || oc.monitor_id != nc.monitor_id
-        || oc.window != nc.window
-        || oc.region != nc.region
-        || oc.fps != nc.fps
-        || oc.scale != nc.scale
-        || oc.capture_cursor != nc.capture_cursor
-        || oc.buffer_storage != nc.buffer_storage
-        || oc.video_codec != nc.video_codec
-        || oc.encoder != nc.encoder
-        || oc.quality != nc.quality
-        || oc.custom_bitrate_kbps != nc.custom_bitrate_kbps
-        || oc.keyframe_interval_sec != nc.keyframe_interval_sec
-        || oc.encoder_speed != nc.encoder_speed;
-    let (oa, na) = (&old.audio, &new.audio);
-    // Enabled tracks define the session's audio streams (count, order, titles);
-    // unchecked devices kept in the list only remember their settings.
-    let track_identity = |s: &Settings| {
-        s.audio
-            .tracks
-            .iter()
-            .filter(|t| t.enabled)
-            .map(|t| (t.id.clone(), t.kind, t.device_id.clone(), t.name.clone()))
-            .collect::<Vec<_>>()
-    };
-    let audio_changed = oa.sample_rate != na.sample_rate
-        || oa.codec != na.codec
-        || oa.bitrate_kbps != na.bitrate_kbps
-        || oa.mixed_track != na.mixed_track
-        || oa.separate_tracks != na.separate_tracks
-        || track_identity(old) != track_identity(new);
-    let (oadv, nadv) = (&old.advanced, &new.advanced);
-    let advanced_changed = oadv.cache_dir != nadv.cache_dir
-        || oadv.cpu_encoder_threads != nadv.cpu_encoder_threads
-        || oadv.hw_queue_depth != nadv.hw_queue_depth
-        || oadv.encoder_options != nadv.encoder_options
-        || oadv.prefer_desktop_duplication != nadv.prefer_desktop_duplication
-        || oadv.detect_black_frames != nadv.detect_black_frames;
-    capture_changed || audio_changed || advanced_changed
+    session_settings(old) != session_settings(new)
+}
+
+/// What a running session is built from: the capture, audio and advanced
+/// settings, minus the ones that apply live. A new setting restarts the
+/// buffer unless it is cleared here.
+fn session_settings(s: &Settings) -> (CaptureSettings, AudioSettings, AdvancedSettings) {
+    let mut capture = s.capture.clone();
+    capture.buffer_seconds = 0;
+    capture.buffer_max_mb = None;
+    capture.buffer_only_in_games = false;
+    let mut audio = s.audio.clone();
+    // Unchecked devices kept in the list only remember their settings.
+    audio.tracks.retain(|t| t.enabled);
+    for t in &mut audio.tracks {
+        t.device_name = None;
+        t.muted = false;
+        t.volume = 0.0;
+        t.gain_db = 0.0;
+        t.mono = false;
+        t.noise_suppression = false;
+    }
+    let mut advanced = s.advanced.clone();
+    advanced.log_level = LogLevel::default();
+    (capture, audio, advanced)
 }
 
 fn limits_for(s: &Settings) -> Limits {
@@ -677,16 +665,16 @@ impl Engine {
                 BufferStorage::Disk => false,
                 BufferStorage::Auto => auto_storage_is_memory(estimated, physical_ram()),
             };
-        let (storage, storage_label) = if use_memory {
-            (Storage::Memory, "memory")
+        let (storage, kept_in) = if use_memory {
+            (Storage::Memory, BufferStorage::Memory)
         } else {
-            (Storage::Disk(disk_root.join(epoch_id.to_string())), "disk")
+            let dir = disk_root.join(epoch_id.to_string());
+            (Storage::Disk(dir), BufferStorage::Disk)
         };
         tracing::info!(
-            "buffer: {} s, ~{} MB estimated, {} storage",
+            "buffer: {} s, ~{} MB estimated, {kept_in:?} storage",
             s.capture.buffer_seconds,
             estimated / 1_000_000,
-            storage_label
         );
         buffer.begin_epoch(epoch, storage, limits_for(s))?;
         video.go();
@@ -697,7 +685,7 @@ impl Engine {
             video,
             audio,
             source_name,
-            storage_label,
+            storage: kept_in,
         })
     }
 
@@ -971,7 +959,7 @@ impl Engine {
                 .min(f64::from(st.settings.capture.buffer_seconds)),
             target_seconds: st.settings.capture.buffer_seconds,
             size_bytes: stats.bytes,
-            storage: "memory".into(),
+            storage: BufferStorage::Memory,
             source: None,
             capture_api: None,
             encoder: None,
@@ -991,7 +979,7 @@ impl Engine {
         };
         if let Some(s) = &st.session {
             let i = &s.video.info;
-            status.storage = s.storage_label.into();
+            status.storage = s.storage;
             status.source = Some(s.source_name.clone());
             status.capture_api = Some(i.capture_api.into());
             status.encoder = Some(i.encoder.clone());
