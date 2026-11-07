@@ -35,7 +35,6 @@ fn make_clip(dir: &Path) -> PathBuf {
         cpu_threads: 2,
         hw_queue: 1,
         extra_options: Vec::new(),
-        global_header: true,
     };
     let mut venc = VideoEncoder::open(
         &cfg,
@@ -44,8 +43,8 @@ fn make_clip(dir: &Path) -> PathBuf {
         None,
     )
     .unwrap();
-    let mut a1 = AudioEncoder::open(AudioCodec::Aac, 48_000, 2, 128, true).unwrap();
-    let mut a2 = AudioEncoder::open(AudioCodec::Aac, 48_000, 2, 128, true).unwrap();
+    let mut a1 = AudioEncoder::open(AudioCodec::Aac, 48_000, 2, 128).unwrap();
+    let mut a2 = AudioEncoder::open(AudioCodec::Aac, 48_000, 2, 128).unwrap();
 
     let mut mux = Muxer::create(&path, "mp4").unwrap();
     let vp = venc.params().unwrap();

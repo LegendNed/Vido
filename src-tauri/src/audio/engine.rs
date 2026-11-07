@@ -119,7 +119,6 @@ impl AudioEngine {
                 cfg.sample_rate,
                 CHANNELS as u32,
                 cfg.bitrate_kbps,
-                true,
             )?;
             streams.push(AudioStream {
                 title: if cfg.tracks.len() > 1 {
@@ -140,7 +139,6 @@ impl AudioEngine {
                     cfg.sample_rate,
                     CHANNELS as u32,
                     cfg.bitrate_kbps,
-                    true,
                 )?;
                 streams.push(AudioStream {
                     title: t.name.clone(),
@@ -299,10 +297,6 @@ impl AudioEngine {
                 s.shared.reopen.store(true, Ordering::SeqCst);
             }
         }
-    }
-
-    pub fn stop(mut self) {
-        self.shutdown();
     }
 
     fn shutdown(&mut self) {

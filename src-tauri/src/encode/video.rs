@@ -40,7 +40,6 @@ pub struct VideoEncoderConfig {
     pub cpu_threads: u32,
     pub hw_queue: u32,
     pub extra_options: Vec<(String, String)>,
-    pub global_header: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,8 +67,6 @@ pub struct VideoEncoder {
     frames: Option<av::hw::HwFrames>,
     _device: Option<av::hw::HwDevice>,
     pkt: Packet,
-    pub width: u32,
-    pub height: u32,
     /// One frame in the encoder time base (for packets without a duration).
     frame_ticks: i64,
 }
@@ -184,7 +181,6 @@ impl VideoEncoder {
             cpu_threads: 1,
             hw_queue: 1,
             extra_options: Vec::new(),
-            global_header: true,
         };
         Self::open_one(def, &cfg, None).map(|_| ())
     }
@@ -242,9 +238,8 @@ impl VideoEncoder {
             (*c).color_primaries = sys::AVColorPrimaries::AVCOL_PRI_BT709;
             (*c).color_trc = sys::AVColorTransferCharacteristic::AVCOL_TRC_BT709;
             (*c).sample_aspect_ratio = av::q(1, 1);
-            if cfg.global_header {
-                (*c).flags |= sys::AV_CODEC_FLAG_GLOBAL_HEADER as i32;
-            }
+            // Containers take codec headers out of band (MP4, Matroska).
+            (*c).flags |= sys::AV_CODEC_FLAG_GLOBAL_HEADER as i32;
             if let Some((_, frames)) = &hw {
                 (*c).sw_pix_fmt = sys::AVPixelFormat::AV_PIX_FMT_NV12;
                 (*c).hw_frames_ctx = sys::av_buffer_ref(frames.as_ptr());
@@ -284,8 +279,6 @@ impl VideoEncoder {
             frames,
             _device: device,
             pkt: Packet::new(),
-            width: cfg.width,
-            height: cfg.height,
         })
     }
 
@@ -522,7 +515,6 @@ mod tests {
             cpu_threads: 1,
             hw_queue: 1,
             extra_options: Vec::new(),
-            global_header: true,
         };
         let mut enc = VideoEncoder::open(&cfg, None, None).unwrap();
         assert_eq!(enc.name(), "libx264");

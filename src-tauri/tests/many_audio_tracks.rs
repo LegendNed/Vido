@@ -46,7 +46,6 @@ fn mix_plus_sixteen_sources_survive_instant_save() {
         cpu_threads: 2,
         hw_queue: 1,
         extra_options: Vec::new(),
-        global_header: true,
     };
     let mut venc = VideoEncoder::open(
         &cfg,
@@ -61,7 +60,7 @@ fn mix_plus_sixteen_sources_survive_instant_save() {
         .collect();
     let mut aencs: Vec<AudioEncoder> = titles
         .iter()
-        .map(|_| AudioEncoder::open(AudioCodec::Aac, RATE, 2, 96, true).unwrap())
+        .map(|_| AudioEncoder::open(AudioCodec::Aac, RATE, 2, 96).unwrap())
         .collect();
 
     let mut streams = vec![StreamInfo {

@@ -292,7 +292,6 @@ fn resolve_target(s: &Settings) -> AppResult<(TargetSpec, String, bool)> {
                     monitor: m.handle.0 as isize,
                     name: name.clone(),
                     refresh: m.info.refresh_hz,
-                    size: (m.info.width, m.info.height),
                 },
                 name,
                 m.info.hdr,
@@ -705,8 +704,8 @@ impl Engine {
             let _ = self.finish_recording(r);
         }
         if let Some(s) = session {
-            s.video.stop();
-            s.audio.stop();
+            drop(s.video);
+            drop(s.audio);
         }
         self.inner.buffer.clear();
         self.emit_status();
@@ -1145,7 +1144,7 @@ impl Engine {
         }
         if let Some(s) = lost_session {
             // Keep the buffered epoch so it can still be saved; just stop the threads.
-            s.audio.stop();
+            drop(s.audio);
             drop(s.video);
             self.emit_status();
         }

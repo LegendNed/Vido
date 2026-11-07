@@ -41,7 +41,6 @@ pub enum TargetSpec {
         monitor: isize,
         name: String,
         refresh: f64,
-        size: (u32, u32),
     },
     Window {
         hwnd: isize,
@@ -285,7 +284,6 @@ fn init(cfg: &VideoConfig) -> AppResult<(Running, VideoInfo)> {
         hw_queue: cfg.advanced.hw_queue_depth,
         extra_options: crate::settings::parse_encoder_options(&cfg.advanced.encoder_options)
             .unwrap_or_default(),
-        global_header: true,
     };
     let encoder = VideoEncoder::open(&enc_cfg, Some(&gpu.device), cfg.caps.as_ref())?;
     let converter = Converter::new(
@@ -426,10 +424,6 @@ impl VideoPipeline {
 
     pub fn is_finished(&self) -> bool {
         self.stats.finished.load(Ordering::SeqCst)
-    }
-
-    pub fn stop(mut self) {
-        self.shutdown();
     }
 
     fn shutdown(&mut self) {

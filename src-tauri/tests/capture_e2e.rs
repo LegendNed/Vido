@@ -177,10 +177,8 @@ impl Live {
     }
 
     fn stop(self) -> tempfile::TempDir {
-        self.video.stop();
-        if let Some(a) = self.audio {
-            a.stop();
-        }
+        drop(self.video);
+        drop(self.audio);
         self.dir
     }
 }
@@ -195,7 +193,6 @@ fn primary_target() -> TargetSpec {
         monitor: m.handle.0 as isize,
         name: m.info.name.clone(),
         refresh: m.info.refresh_hz,
-        size: (m.info.width, m.info.height),
     }
 }
 

@@ -25,7 +25,6 @@ pub struct AudioEncoder {
     layout: SampleLayout,
     frame_size: usize,
     channels: usize,
-    pub sample_rate: u32,
 }
 
 pub fn encoder_name(codec: AudioCodec) -> &'static str {
@@ -41,7 +40,6 @@ impl AudioEncoder {
         sample_rate: u32,
         channels: u32,
         bitrate_kbps: u32,
-        global_header: bool,
     ) -> AppResult<Self> {
         let name = encoder_name(codec);
         let c = av::find_encoder(name).ok_or_else(|| {
@@ -75,9 +73,7 @@ impl AudioEncoder {
             sys::av_channel_layout_default(&mut (*p).ch_layout, channels as i32);
             (*p).bit_rate = i64::from(bitrate_kbps) * 1000;
             (*p).time_base = av::q(1, sample_rate as i32);
-            if global_header {
-                (*p).flags |= sys::AV_CODEC_FLAG_GLOBAL_HEADER as i32;
-            }
+            (*p).flags |= sys::AV_CODEC_FLAG_GLOBAL_HEADER as i32;
             check(
                 sys::avcodec_open2(p, c.as_ptr(), ptr::null_mut()),
                 ErrorCode::Encoder,
@@ -97,7 +93,6 @@ impl AudioEncoder {
             layout,
             frame_size,
             channels: channels as usize,
-            sample_rate,
         })
     }
 
@@ -220,7 +215,7 @@ mod tests {
 
     #[test]
     fn aac_encodes_contiguous_frames() {
-        let mut enc = AudioEncoder::open(AudioCodec::Aac, 48_000, 2, 160, true).unwrap();
+        let mut enc = AudioEncoder::open(AudioCodec::Aac, 48_000, 2, 160).unwrap();
         assert_eq!(enc.frame_size(), 1024);
         let n = enc.frame_size();
         let tone: Vec<f32> = (0..n * 2)
@@ -246,7 +241,7 @@ mod tests {
 
     #[test]
     fn opus_uses_960_sample_frames() {
-        let enc = AudioEncoder::open(AudioCodec::Opus, 48_000, 2, 128, true).unwrap();
+        let enc = AudioEncoder::open(AudioCodec::Opus, 48_000, 2, 128).unwrap();
         assert_eq!(enc.frame_size(), 960);
     }
 }

@@ -406,7 +406,6 @@ fn run_inner(
             cpu_threads: 0,
             hw_queue: 4,
             extra_options: Vec::new(),
-            global_header: true,
         };
         let enc = VideoEncoder::open(&cfg, None, caps)?;
         let dec = av::open_decoder(&dmx, v.index, 0)?;
@@ -459,8 +458,7 @@ fn run_inner(
                 acopy.insert(info.audio[*index as usize].0, out_stream);
             }
             AudioOut::Encode { inputs, .. } => {
-                let enc =
-                    AudioEncoder::open(plan.audio_codec, 48_000, 2, plan.audio_bitrate_kbps, true)?;
+                let enc = AudioEncoder::open(plan.audio_codec, 48_000, 2, plan.audio_bitrate_kbps)?;
                 let mut labels = String::new();
                 for (j, (index, gain)) in inputs.iter().enumerate() {
                     let stream = info.audio[*index as usize].0;

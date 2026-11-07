@@ -128,13 +128,15 @@ impl FilterGraph {
     }
 
     pub fn add_video_sink(&mut self, label: &str) -> AppResult<usize> {
-        let ctx = self.create("buffersink", label, None)?;
-        self.sinks.push((label.to_string(), ctx));
-        Ok(self.sinks.len() - 1)
+        self.add_sink("buffersink", label)
     }
 
     pub fn add_audio_sink(&mut self, label: &str) -> AppResult<usize> {
-        let ctx = self.create("abuffersink", label, None)?;
+        self.add_sink("abuffersink", label)
+    }
+
+    fn add_sink(&mut self, filter: &str, label: &str) -> AppResult<usize> {
+        let ctx = self.create(filter, label, None)?;
         self.sinks.push((label.to_string(), ctx));
         Ok(self.sinks.len() - 1)
     }
