@@ -37,6 +37,7 @@ import { Timeline } from "./Timeline";
 import { useHistory } from "./useHistory";
 import { useLaneAudio } from "./useLaneAudio";
 import { LIMITS } from "../../lib/limits";
+import { useEditor } from "./editorStore";
 
 /** Waveform resolution (buckets across the whole clip). */
 const WAVE_BUCKETS = 1600;
@@ -150,7 +151,7 @@ function ClipEditor({
   } = useHistory<EditState>(initial);
   // Edits since the last save (or since opening) count as unsaved.
   const [saved, setSaved] = useState(initial);
-  const setEditorDirty = useApp((st) => st.setEditorDirty);
+  const setEditorDirty = useEditor((st) => st.setDirty);
   const dirty = hasEdits(s, saved);
   useEffect(() => {
     setEditorDirty(dirty);

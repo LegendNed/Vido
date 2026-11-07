@@ -12,6 +12,7 @@ import { useApp } from "../../stores/app";
 import { OverlayTitleBar } from "../../components/WindowControls";
 import { clipGame } from "./clipView";
 import { clipSrc, dragOut, unloadVideo } from "./media";
+import { useEditor } from "../editor/editorStore";
 
 const VOLUME_KEY = "vido.viewer.volume";
 /** Controls fade out after this long without mouse movement (while playing). */
@@ -209,7 +210,7 @@ export function ClipViewer({
     const v = video.current;
     const r = v?.closest(".viewer")?.getBoundingClientRect();
     const from = r ? { left: r.left, top: r.top, width: r.width, height: r.height } : undefined;
-    useApp.getState().openEditor(clip.path, from, v?.currentTime);
+    useEditor.getState().open(clip.path, from, v?.currentTime);
     onClose();
   };
 

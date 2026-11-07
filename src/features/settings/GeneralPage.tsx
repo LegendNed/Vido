@@ -8,6 +8,7 @@ import { errorMessage } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { LIMITS } from "../../lib/limits";
 import type { SidebarMode } from "../../lib/tauri/types";
+import { useUpdate } from "../update/updateStore";
 
 const SIDEBAR_OPTIONS: Option<SidebarMode>[] = [
   { value: "full", label: "Full" },
@@ -24,9 +25,9 @@ export function GeneralPage() {
   const notify = useApp((s) => s.notify);
   const [confirmReset, setConfirmReset] = useState(false);
   const info = useApp((s) => s.info);
-  const pendingUpdate = useApp((s) => s.pendingUpdate);
-  const setPendingUpdate = useApp((s) => s.setPendingUpdate);
-  const setUpdateOpen = useApp((s) => s.setUpdateOpen);
+  const pendingUpdate = useUpdate((s) => s.pending);
+  const setPendingUpdate = useUpdate((s) => s.setPending);
+  const setUpdateOpen = useUpdate((s) => s.setDialogOpen);
   /** Result of the last "Check now" (null = not checked in this visit). */
   const [checked, setChecked] = useState<"checking" | "current" | "found" | null>(null);
   if (!settings) return null;

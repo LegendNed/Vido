@@ -10,7 +10,6 @@ import {
   type EncoderCapabilities,
   type Settings,
   type Severity,
-  type UpdateInfo,
 } from "../lib/tauri/types";
 
 export interface NoticeAction {
@@ -36,24 +35,11 @@ interface AppStore {
   caps: EncoderCapabilities | null;
   notices: Notice[];
   fieldError: AppError | null;
-  /** The clip open in the editor modal (main window), if any. */
-  editor: EditorRequest | null;
-  openEditor: (path: string, from?: EditorRequest["from"], at?: number) => void;
-  closeEditor: () => void;
-  /** The open editor has edits that haven't been saved (closing asks first). */
-  editorDirty: boolean;
-  setEditorDirty: (dirty: boolean) => void;
   /**
    * The setup wizard was reopened (not persisted): `true` keeps the current settings
    * as its starting point, `"fresh"` follows a reset (it suggests a quality again).
    */
   redoSetup: boolean | "fresh";
-  /** A newer version on GitHub (from the last check). */
-  pendingUpdate: UpdateInfo | null;
-  setPendingUpdate: (u: UpdateInfo | null) => void;
-  /** The update dialog is open. */
-  updateOpen: boolean;
-  setUpdateOpen: (open: boolean) => void;
   setRedoSetup: (v: boolean | "fresh") => void;
   init: () => Promise<void>;
   setStatus: (s: BufferStatus) => void;
@@ -64,14 +50,6 @@ interface AppStore {
   notify: (severity: Severity, title: string, hint?: string, actions?: NoticeAction[]) => void;
   dismiss: (id: number) => void;
   loadCaps: (refresh?: boolean) => Promise<void>;
-}
-
-export interface EditorRequest {
-  path: string;
-  /** Screen rect the editor grows from (the clip preview dialog). */
-  from?: { left: number; top: number; width: number; height: number };
-  /** Start at this time (seconds), e.g. where the preview was. */
-  at?: number;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -86,41 +64,18 @@ export const useApp = create<AppStore>((set, get) => ({
   notices: [],
   fieldError: null,
   redoSetup: false,
-  pendingUpdate: null,
-  updateOpen: false,
-  editor: null,
-
-  openEditor: (path, from, at) => {
-    set({ editor: { path, from, at } });
-  },
-  closeEditor: () => {
-    set({ editor: null, editorDirty: false });
-  },
-  editorDirty: false,
-  setEditorDirty: (editorDirty) => {
-    set({ editorDirty });
-  },
 
   setRedoSetup: (redoSetup) => {
     set({ redoSetup });
   },
 
-  setPendingUpdate: (pendingUpdate) => {
-    set({ pendingUpdate });
-  },
-
-  setUpdateOpen: (updateOpen) => {
-    set({ updateOpen });
-  },
-
   init: async () => {
-    const [info, settings, status, pendingUpdate] = await Promise.all([
+    const [info, settings, status] = await Promise.all([
       commands.getAppInfo(),
       commands.getSettings(),
       commands.getBufferStatus(),
-      commands.getPendingUpdate(),
     ]);
-    set({ info, settings, confirmed: settings, status, pendingUpdate });
+    set({ info, settings, confirmed: settings, status });
     void get().loadCaps();
     commands.takeUpdateNotice().then(
       (from) => {

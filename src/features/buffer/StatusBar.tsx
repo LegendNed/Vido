@@ -3,6 +3,7 @@ import { formatTime } from "../../lib/format";
 import { cn } from "../../lib/utils";
 import { useApp } from "../../stores/app";
 import { bufferLabel, bufferTone, isStopped, useBufferActions } from "./bufferStatus";
+import { useUpdate } from "../update/updateStore";
 
 /**
  * Right side of the page header: buffer state and its buttons, then Save clip.
@@ -11,9 +12,9 @@ import { bufferLabel, bufferTone, isStopped, useBufferActions } from "./bufferSt
 export function StatusBar() {
   const status = useApp((s) => s.status);
   const sidebar = useApp((s) => s.settings?.general.sidebar ?? "full");
-  const pendingUpdate = useApp((s) => s.pendingUpdate);
+  const pendingUpdate = useUpdate((s) => s.pending);
   const onlyInGames = useApp((s) => s.settings?.capture.bufferOnlyInGames ?? false);
-  const setUpdateOpen = useApp((s) => s.setUpdateOpen);
+  const setUpdateOpen = useUpdate((s) => s.setDialogOpen);
   const act = useBufferActions();
   const busy = act.busy;
   if (!status) return null;

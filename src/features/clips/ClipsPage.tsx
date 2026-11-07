@@ -52,6 +52,7 @@ import {
 import { ClipViewer } from "./ClipViewer";
 import { clipSrc, dragOut, unloadVideo } from "./media";
 import { useClips } from "./useClips";
+import { useEditor } from "../editor/editorStore";
 
 /** `open`: a clip to show in the viewer right away (e.g. picked on the Overview page). */
 export function ClipsPage({ open }: { open?: string | null }) {
@@ -64,7 +65,7 @@ export function ClipsPage({ open }: { open?: string | null }) {
   const canSave = useApp((s) => s.status?.canSave ?? false);
   const info = useApp((s) => s.info);
   const saveKey = useApp((s) => s.settings?.hotkeys.saveClip);
-  const openEditor = useApp((s) => s.openEditor);
+  const openEditor = useEditor((s) => s.open);
   const [view, setViewState] = useState<ClipView>(loadView);
   /** "" = all games, "\u0000" = clips without a game, else a game's name. */
   const [game, setGame] = useState("");

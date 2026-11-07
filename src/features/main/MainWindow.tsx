@@ -23,6 +23,7 @@ import { AppSidebar } from "./AppSidebar";
 import { pageTitle, resolve, type Destination, type PageId } from "./pages";
 import { UpdateDialog } from "../update/UpdateDialog";
 import { WindowControls } from "../../components/WindowControls";
+import { useEditor } from "../editor/editorStore";
 
 export function MainWindow() {
   const init = useApp((s) => s.init);
@@ -52,7 +53,7 @@ export function MainWindow() {
   useBackendSync();
   useDeviceSync();
   // The editor opens as a modal here (hotkey, after saving, tray, window init).
-  const openEditor = useApp((s) => s.openEditor);
+  const openEditor = useEditor((s) => s.open);
   useEffect(() => {
     const clip = windowInit().clip;
     if (clip) openEditor(clip);

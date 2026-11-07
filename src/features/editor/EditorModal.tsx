@@ -5,6 +5,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useApp } from "../../stores/app";
 import { OverlayTitleBar } from "../../components/WindowControls";
 import { ClipLoader } from "./Editor";
+import { useEditor } from "./editorStore";
 
 /** Grow-in duration (ms) when opened from the clip preview. */
 const GROW_MS = 300;
@@ -14,9 +15,9 @@ const GROW_MS = 300;
  * it grows out of the preview dialog and continues at the same moment.
  */
 export function EditorModal() {
-  const editor = useApp((s) => s.editor);
-  const closeEditor = useApp((s) => s.closeEditor);
-  const dirty = useApp((s) => s.editorDirty);
+  const editor = useEditor((s) => s.editor);
+  const closeEditor = useEditor((s) => s.close);
+  const dirty = useEditor((s) => s.dirty);
   const defaults = useApp((s) => s.settings?.export);
   // Closing with unsaved edits asks first.
   const [asking, setAsking] = useState(false);

@@ -15,15 +15,16 @@ import { useEvent } from "../../lib/tauri/events";
 import { errorMessage, type UpdateProgress } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { ReleaseNotes } from "./ReleaseNotes";
+import { useUpdate } from "./updateStore";
 
 /**
  * The update offered by the top bar's Update button: release notes, then
  * "Download and install" (verified by the backend; Vido restarts afterwards).
  */
 export function UpdateDialog() {
-  const update = useApp((s) => s.pendingUpdate);
-  const open = useApp((s) => s.updateOpen);
-  const setOpen = useApp((s) => s.setUpdateOpen);
+  const update = useUpdate((s) => s.pending);
+  const open = useUpdate((s) => s.dialogOpen);
+  const setOpen = useUpdate((s) => s.setDialogOpen);
   const status = useApp((s) => s.status);
   const [progress, setProgress] = useState<UpdateProgress | null>(null);
   const [installing, setInstalling] = useState(false);
