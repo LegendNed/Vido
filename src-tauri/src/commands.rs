@@ -22,6 +22,7 @@ use crate::export::edit::SaveEditMode;
 use crate::export::manager::Finish;
 use crate::export::{self, CropRect, ExportEstimate, ExportRequest};
 use crate::hotkeys::{HotkeyManager, HotkeyStatus};
+use crate::hud::{self, ToastKind};
 use crate::settings::{Container, RegionRect, SaveSound, Settings};
 use crate::state::AppState;
 use crate::ui;
@@ -550,7 +551,12 @@ pub async fn save_edit(
             }
             SaveEditMode::Override => Finish::Override,
         };
-        app.state::<AppState>().exports.submit(job_id, plan, finish, None);
+        let toast: export::manager::OnDone = Box::new(|r| {
+            if r.is_ok() {
+                hud::toast(ToastKind::Saved, "Export finished", None);
+            }
+        });
+        app.state::<AppState>().exports.submit(job_id, plan, finish, toast);
         Ok(())
     })
     .await

@@ -19,11 +19,7 @@ use crate::error::{AppError, ErrorCode};
 
 pub enum ExportEvent {
     Progress(ExportProgress),
-    /// `toast`: show "Export finished" (jobs with an `OnDone` report themselves).
-    Completed {
-        result: ExportResult,
-        toast: bool,
-    },
+    Completed(ExportResult),
     Failed(ExportFailed),
 }
 
@@ -48,7 +44,7 @@ struct Job {
     plan: Plan,
     cancel: Arc<AtomicBool>,
     finish: Finish,
-    on_done: Option<OnDone>,
+    on_done: OnDone,
 }
 
 /// A fresh export job id.
@@ -102,7 +98,7 @@ impl ExportManager {
     /// Queues `plan` as job `id` (see [`new_job_id`]; the caller picks it so it
     /// knows the id before any event about the job). `on_done` runs once the job
     /// has ended.
-    pub fn submit(&self, id: String, plan: Plan, finish: Finish, on_done: Option<OnDone>) {
+    pub fn submit(&self, id: String, plan: Plan, finish: Finish, on_done: OnDone) {
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancels.lock().insert(id.clone(), cancel.clone());
         let _ = self.tx.send(Job {
@@ -131,10 +127,8 @@ impl ExportManager {
     }
 }
 
-fn fail(sink: &EventSink, job_id: String, error: AppError, on_done: Option<OnDone>) {
-    if let Some(f) = on_done {
-        f(Err(&error));
-    }
+fn fail(sink: &EventSink, job_id: String, error: AppError, on_done: OnDone) {
+    on_done(Err(&error));
     sink(ExportEvent::Failed(ExportFailed { job_id, error }));
 }
 
@@ -265,11 +259,8 @@ fn run_job(job: Job, caps: &CapabilityCache, sink: &EventSink) {
                     attempts: attempt,
                     over_target,
                 };
-                let toast = on_done.is_none();
-                if let Some(f) = on_done {
-                    f(Ok(&result));
-                }
-                sink(ExportEvent::Completed { result, toast });
+                on_done(Ok(&result));
+                sink(ExportEvent::Completed(result));
                 return;
             }
             Err(e) => {

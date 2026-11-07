@@ -304,7 +304,7 @@ fn reencode_saved(app: &AppHandle, state: &AppState, staged: &Path, duration_sec
         if let Some(p) = PREV_SAVE.lock().as_mut().filter(|p| p.path == staged) {
             p.job = Some(job.clone());
         }
-        state.exports.submit(job, plan, Finish::Keep, Some(on_done));
+        state.exports.submit(job, plan, Finish::Keep, on_done);
         Ok(())
     })();
     if let Err(e) = result {
@@ -557,10 +557,7 @@ pub fn export_events(app: AppHandle) -> crate::export::manager::EventSink {
     use crate::export::manager::ExportEvent;
     std::sync::Arc::new(move |ev| match ev {
         ExportEvent::Progress(p) => events::emit(&app, events::EXPORT_PROGRESS, p),
-        ExportEvent::Completed { result: r, toast } => {
-            if toast {
-                hud::toast(ToastKind::Saved, "Export finished", None);
-            }
+        ExportEvent::Completed(r) => {
             if let Some(state) = app.try_state::<AppState>() {
                 state.clips.invalidate(Path::new(&r.output_path));
             }
