@@ -55,24 +55,8 @@ impl SettingsStore {
     }
 
     fn persist(&self, s: &Settings) -> AppResult<()> {
-        let json = serde_json::to_vec_pretty(s)?;
-        write_atomic(&self.path, &json).ctx("saving settings")
+        crate::util::write_json(&self.path, s).ctx("saving settings")
     }
-}
-
-/// Writes via a temp file + rename so a crash never leaves a truncated file.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let tmp = path.with_extension("tmp");
-    {
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(bytes)?;
-        f.sync_all()?;
-    }
-    std::fs::rename(&tmp, path)
 }
 
 #[cfg(test)]

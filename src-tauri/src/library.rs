@@ -84,13 +84,8 @@ impl Favorites {
 
     fn save(&self) {
         let favorites = self.set.lock().values().cloned().collect();
-        match serde_json::to_string_pretty(&LibraryFile { favorites }) {
-            Ok(json) => {
-                if let Err(e) = std::fs::write(&self.file, json) {
-                    tracing::warn!("could not save favorites: {e}");
-                }
-            }
-            Err(e) => tracing::warn!("could not save favorites: {e}"),
+        if let Err(e) = crate::util::write_json(&self.file, &LibraryFile { favorites }) {
+            tracing::warn!("could not save favorites: {e}");
         }
     }
 }

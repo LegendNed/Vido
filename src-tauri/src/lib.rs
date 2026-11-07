@@ -71,7 +71,7 @@ fn setup(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let handle = app.handle().clone();
     let settings = store.get();
-    let caps = Arc::new(CapabilityCache::new(paths.data_dir.join("encoders.json")));
+    let caps = Arc::new(CapabilityCache::new(paths.encoders_file()));
 
     let engine = Engine::new(
         handle.clone(),
@@ -89,7 +89,7 @@ fn setup(
         }
     }
 
-    let favorites_file = paths.data_dir.join("library.json");
+    let favorites_file = paths.library_file();
     app.manage(AppState {
         paths,
         settings: store,
@@ -166,7 +166,7 @@ fn setup(
         let h3 = handle.clone();
         let shown: Mutex<Option<String>> = Mutex::new(None);
         games::start_sampler(
-            &handle.state::<AppState>().paths.data_dir,
+            &handle.state::<AppState>().paths.games_file(),
             move || {
                 h3.try_state::<AppState>()
                     .is_some_and(|s| s.engine.status().state != engine::BufferState::Stopped)

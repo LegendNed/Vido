@@ -307,10 +307,8 @@ impl CapabilityCache {
             key: key.to_owned(),
             caps: caps.clone(),
         };
-        if let Ok(json) = serde_json::to_vec_pretty(&saved) {
-            if let Err(e) = crate::settings::store::write_atomic(file, &json) {
-                tracing::warn!("could not save encoder probe: {e}");
-            }
+        if let Err(e) = crate::util::write_json(file, &saved) {
+            tracing::warn!("could not save encoder probe: {e}");
         }
     }
 

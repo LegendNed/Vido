@@ -154,16 +154,11 @@ static PLACEMENT: parking_lot::Mutex<Option<WindowPlacement>> = parking_lot::Mut
 
 impl WindowPlacement {
     fn file(app: &AppHandle) -> Option<std::path::PathBuf> {
-        Some(
-            app.try_state::<AppState>()?
-                .paths
-                .data_dir
-                .join("window.json"),
-        )
+        Some(app.try_state::<AppState>()?.paths.window_file())
     }
 
     fn load(app: &AppHandle) -> Option<Self> {
-        let p: Self = serde_json::from_slice(&std::fs::read(Self::file(app)?).ok()?).ok()?;
+        let p: Self = crate::util::read_json(&Self::file(app)?).ok()??;
         (p.width >= 200 && p.height >= 200).then_some(p)
     }
 
@@ -198,8 +193,8 @@ impl WindowPlacement {
         let (Some(p), Some(file)) = (*PLACEMENT.lock(), Self::file(app)) else {
             return;
         };
-        if let Ok(json) = serde_json::to_vec(&p) {
-            let _ = std::fs::write(file, json);
+        if let Err(e) = crate::util::write_json(&file, &p) {
+            tracing::warn!("could not save the window placement: {e}");
         }
     }
 

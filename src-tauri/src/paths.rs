@@ -66,6 +66,26 @@ impl AppPaths {
         self.data_dir.join("settings.json")
     }
 
+    /// Favorite clips.
+    pub fn library_file(&self) -> PathBuf {
+        self.data_dir.join("library.json")
+    }
+
+    /// The last encoder probe and the PC it was made on.
+    pub fn encoders_file(&self) -> PathBuf {
+        self.data_dir.join("encoders.json")
+    }
+
+    /// Names of games seen so far.
+    pub fn games_file(&self) -> PathBuf {
+        self.data_dir.join("games.json")
+    }
+
+    /// The main window's last position and size.
+    pub fn window_file(&self) -> PathBuf {
+        self.data_dir.join("window.json")
+    }
+
     /// The clips folder: `saving.outputDir`, else `Videos\Vido`.
     pub fn output_dir(&self, s: &Settings) -> PathBuf {
         s.saving

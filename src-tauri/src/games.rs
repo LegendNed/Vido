@@ -115,13 +115,13 @@ pub fn recent(within: Duration) -> Option<String> {
 
 /// Checks the foreground window every few seconds while `active()` (the buffer
 /// is on: no clips can be saved otherwise), calling `after` after each round.
-/// `data_dir` holds `games.json` with the remembered names.
+/// `names_file` keeps the names of games seen so far.
 pub fn start_sampler(
-    data_dir: &Path,
+    names_file: &Path,
     active: impl Fn() -> bool + Send + 'static,
     after: impl Fn() + Send + 'static,
 ) {
-    let _ = NAMES_FILE.set(data_dir.join("games.json"));
+    let _ = NAMES_FILE.set(names_file.to_path_buf());
     let _ = std::thread::Builder::new()
         .name("vido-games".into())
         .spawn(move || loop {
@@ -175,8 +175,8 @@ fn remembered_name(d: &mut Detector, key: &str, exe: &Path, title: &str) -> Stri
     let name = name_for(exe, title);
     names.insert(key.to_owned(), name.clone());
     if let Some(file) = NAMES_FILE.get() {
-        if let Ok(json) = serde_json::to_string_pretty(&*names) {
-            let _ = std::fs::write(file, json);
+        if let Err(e) = crate::util::write_json(file, &*names) {
+            tracing::warn!("could not save game names: {e}");
         }
     }
     tracing::info!("new game: {name} ({})", exe.display());
