@@ -1,0 +1,48 @@
+/* In the `components` layer so Tailwind utilities (shadcn/ui) win over these. */
+@layer components {
+  /* ---------------------------------------------------------------- region picker */
+
+  html.win-region,
+  html.win-region body,
+  html.win-region #root {
+    background: transparent;
+  }
+  .region {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.38);
+    cursor: crosshair;
+  }
+  .region-rect {
+    position: absolute;
+    border: 2px solid var(--brand);
+    background: rgba(255, 255, 255, 0.04);
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+  }
+  .region-size {
+    position: absolute;
+    right: 0;
+    bottom: -28px;
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--brand);
+    color: var(--on-accent);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .region-bar {
+    position: fixed;
+    left: 50%;
+    top: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 16px;
+    border-radius: var(--radius);
+    background: var(--bg-elev);
+    border: 1px solid var(--surface-stroke);
+    box-shadow: var(--shadow);
+    cursor: default;
+  }
+}

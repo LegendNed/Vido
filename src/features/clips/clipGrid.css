@@ -1,0 +1,84 @@
+/* In the `components` layer so Tailwind utilities (shadcn/ui) win over these. */
+@layer components {
+  /* ---------------------------------------------------------------- clips grid */
+
+  .clips-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .clip-group {
+    container-type: inline-size;
+  }
+  .clip-group-title {
+    margin: 8px 0 10px;
+    font: 600 14px/20px var(--font);
+    color: var(--text-2);
+  }
+  .clip-grid {
+    grid-auto-flow: row dense;
+  }
+  /* The newest clip: the "Latest clip" banner style, the size of one card. */
+  .clip-feature {
+    min-height: 0;
+  }
+  .clip-feature .clips-hero {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-height: 100%;
+    max-height: none;
+  }
+  .clip-feature .hero-body {
+    gap: 2px;
+    padding: 12px 14px;
+  }
+  .clip-feature .hero-body h2 {
+    font-size: 15px;
+  }
+  .clip-feature .hero-meta {
+    flex-wrap: nowrap;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 11px;
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+  .clip-feature .hero-actions {
+    margin-top: 6px;
+  }
+
+  /* Open / folder / copy / delete on the featured clip, top-right over the image. */
+  .hero-tools {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-md);
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Card size slider (1 = smallest cards). */
+  .grid-size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+  }
+  /* Resolution / codec / tracks: wrap inside the card instead of spilling out. */
+  /* One row: tags that don't fit are listed by the "+N" chip (TagRow). */
+  .clip-tags {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-top: 2px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .clip-tags > * {
+    flex: none;
+  }
+}

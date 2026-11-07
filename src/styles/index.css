@@ -159,8 +159,6 @@
   --control: transparent;
   --control-hover: var(--accent);
   --control-pressed: var(--accent);
-  --control-alt: var(--input);
-  --control-alt-hover: var(--accent);
   --control-strong: var(--input);
   --control-stroke: var(--input);
   --control-stroke-bottom: var(--input);
@@ -197,6 +195,17 @@
   --font-small: var(--font);
   --mono: "Geist Mono Variable", "Cascadia Mono", Consolas, monospace;
   --chevron: none;
+}
+
+/* Stacking order of everything that floats, lowest first. */
+:root {
+  --z-wizard: 40;
+  --z-viewer: 45;
+  --z-editor: 46;
+  --z-notices: 50;
+  --z-dialog: 60;
+  --z-select: 70;
+  --z-tooltip: 80;
 }
 
 /* Thin scrollbars. */

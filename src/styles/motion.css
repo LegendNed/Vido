@@ -1,0 +1,22 @@
+/* In the `components` layer so Tailwind utilities (shadcn/ui) win over these. */
+@layer components {
+  /* ---------------------------------------------------------------- motion */
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    /* Progress rings carry meaning: keep them turning, slowly. */
+    .spinner {
+      animation-duration: 1.6s !important;
+      animation-iteration-count: infinite !important;
+    }
+    .clip-card:hover {
+      transform: none;
+    }
+  }
+}

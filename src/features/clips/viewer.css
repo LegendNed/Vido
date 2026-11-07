@@ -1,0 +1,207 @@
+/* In the `components` layer so Tailwind utilities (shadcn/ui) win over these. */
+@layer components {
+  /* Clip viewer: the full-window player over the Clips page.
+   Colors come from the theme tokens; only the video backdrop and the scrims over
+   media are fixed. */
+
+  /* Surfaces drawn over video or a thumbnail are always dark, whatever the theme:
+   they carry `.theme-dark` (global.css); these slightly stronger fills read
+   better over moving video. */
+  .viewer,
+  .clips-hero {
+    --text: #fff;
+    --text-2: rgba(255, 255, 255, 0.82);
+    --text-muted: rgba(255, 255, 255, 0.64);
+    --faint: rgba(255, 255, 255, 0.42);
+    --panel: rgba(255, 255, 255, 0.06);
+    --panel-3: rgba(255, 255, 255, 0.2);
+    --border: rgba(255, 255, 255, 0.1);
+    --border-strong: rgba(255, 255, 255, 0.2);
+    color-scheme: dark;
+    color: var(--text);
+  }
+
+  @keyframes viewer-fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* ---------------------------------------------------------------- viewer */
+
+  /* The window's drag strip and caption buttons above the viewer and editor. */
+  .overlay-titlebar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 1;
+    display: flex;
+    justify-content: flex-end;
+    /* The page header's height and right padding, so the buttons sit exactly
+       over its own. */
+    height: 56px;
+    padding-right: 12px;
+    color: #fff;
+  }
+
+  .viewer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-viewer);
+    display: grid;
+    place-items: center;
+    /* Room at the top for the title bar strip (OverlayTitleBar). */
+    padding: 56px 24px 24px;
+    background: rgba(0, 0, 0, 0.6);
+    animation: viewer-fade 0.16s ease-out;
+  }
+  /* A floating 16:9 dialog, as large as the window allows. */
+  .viewer {
+    position: relative;
+    width: min(100%, calc((100vh - 80px) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    max-height: 100%;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius);
+    background: #000;
+    box-shadow: var(--shadow-dialog);
+  }
+  .viewer-backdrop.full {
+    padding: 0;
+    background: #000;
+  }
+  .viewer-backdrop.full .viewer {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .viewer.idle {
+    cursor: none;
+  }
+  .viewer-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+
+  .viewer-top,
+  .viewer-bottom,
+  .viewer-nav {
+    transition: opacity 0.25s ease;
+  }
+  .viewer.idle .viewer-top,
+  .viewer.idle .viewer-bottom,
+  .viewer.idle .viewer-nav {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .viewer-top {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 14px 16px 52px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
+  }
+  .viewer-title {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-right: 8px;
+  }
+  .viewer-title .name {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .viewer-title .meta,
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    font-size: 12px;
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .viewer-title .meta span + span::before,
+  .hero-meta span + span::before {
+    content: "·";
+    margin-right: 8px;
+    color: var(--faint);
+  }
+
+  .viewer-bottom {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 52px 16px 12px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
+  }
+  .viewer-seek .slider {
+    display: block;
+    width: 100%;
+  }
+  .viewer-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .viewer-time {
+    margin-left: 6px;
+    font-size: 12px;
+    color: var(--text-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .viewer-volume .slider {
+    width: 100px;
+  }
+
+  .viewer-nav {
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    width: 44px;
+    height: 72px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius);
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .viewer-nav:hover {
+    background: rgba(0, 0, 0, 0.65);
+  }
+  .viewer-nav.prev {
+    left: 12px;
+  }
+  .viewer-nav.next {
+    right: 12px;
+  }
+
+  .viewer-message {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+    color: var(--text-2);
+    pointer-events: none;
+  }
+}

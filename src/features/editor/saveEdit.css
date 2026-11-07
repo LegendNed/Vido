@@ -1,0 +1,13 @@
+/* In the `components` layer so Tailwind utilities (shadcn/ui) win over these. */
+@layer components {
+  /* ---------------------------------------------------------------- editor save */
+
+  .save-progress {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .save-progress .progress {
+    width: 120px;
+  }
+}
