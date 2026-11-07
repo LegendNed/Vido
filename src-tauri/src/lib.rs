@@ -121,6 +121,9 @@ fn setup(
         let h2 = handle.clone();
         engine.on_status(move |s| tray::update(&h2, s));
         engine.on_status(hud::set_status);
+        engine.on_alert(|title, detail| {
+            hud::toast(hud::ToastKind::Error, title, Some(detail.to_owned()));
+        });
     }
     effects::apply(&handle, None, &settings);
 

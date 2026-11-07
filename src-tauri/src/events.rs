@@ -74,14 +74,6 @@ impl CaptureIssue {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToastKind {
-    Saved,
-    Recording,
-    Info,
-    Error,
-}
-
 #[derive(Serialize, TS, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -106,11 +98,6 @@ pub fn emit<T: Serialize + Clone>(app: &AppHandle, name: &str, payload: T) {
 }
 
 /// Pops up a short message in the overlay's position (if the clip popup is on).
-/// Pops up a message on the overlay: a title and an optional second line.
-pub fn toast(kind: ToastKind, title: impl Into<String>, detail: Option<String>) {
-    crate::hud::toast(kind, title.into(), detail);
-}
-
 pub fn issue(app: &AppHandle, issue: CaptureIssue) {
     match issue.severity {
         Severity::Error => tracing::warn!("capture issue [{}]: {}", issue.kind, issue.message),

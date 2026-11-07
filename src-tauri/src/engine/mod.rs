@@ -198,9 +198,12 @@ struct Inner {
     last_save: Mutex<Option<LastSave>>,
     /// Called with every published status (tray, overlay; see [`Engine::on_status`]).
     status_listeners: Mutex<Vec<StatusListener>>,
+    /// Called when the engine stops the buffer on its own (see [`Engine::on_alert`]).
+    alert_listeners: Mutex<Vec<AlertListener>>,
 }
 
 type StatusListener = Box<dyn Fn(&BufferStatus) + Send + Sync>;
+type AlertListener = Box<dyn Fn(&str, &str) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Engine {
@@ -401,6 +404,7 @@ impl Engine {
             shutting_down: AtomicBool::new(false),
             last_save: Mutex::new(None),
             status_listeners: Mutex::new(Vec::new()),
+            alert_listeners: Mutex::new(Vec::new()),
         });
         let engine = Self { inner };
         engine.clean_stale_buffers();
@@ -429,7 +433,9 @@ impl Engine {
             }
             crate::util::catch_panic("engine housekeeping", || {
                 if let Some(why) = self.check_disk() {
-                    events::toast(events::ToastKind::Error, "Buffer stopped", Some(why));
+                    for f in self.inner.alert_listeners.lock().iter() {
+                        f("Buffer stopped", &why);
+                    }
                 }
                 games.tick(self);
             });
@@ -1015,6 +1021,12 @@ impl Engine {
     /// Calls `f` with every status the engine publishes.
     pub fn on_status(&self, f: impl Fn(&BufferStatus) + Send + Sync + 'static) {
         self.inner.status_listeners.lock().push(Box::new(f));
+    }
+
+    /// Calls `f(title, detail)` when the engine stops the buffer on its own
+    /// (e.g. the disk ran low), for a popup.
+    pub fn on_alert(&self, f: impl Fn(&str, &str) + Send + Sync + 'static) {
+        self.inner.alert_listeners.lock().push(Box::new(f));
     }
 
     // ------------------------------------------------------------------

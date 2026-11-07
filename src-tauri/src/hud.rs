@@ -39,7 +39,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::engine::{BufferState, BufferStatus};
-use crate::events::ToastKind;
 use crate::settings::{HudPosition, HudSettings, HudSize};
 
 const WM_REDRAW: u32 = WM_APP + 1;
@@ -169,8 +168,18 @@ pub fn set_status(s: &BufferStatus) {
     }
 }
 
-/// Pops up a short message (if popups are on) for a few seconds.
-pub fn toast(kind: ToastKind, title: String, subtitle: Option<String>) {
+/// What a popup is about (its accent colour).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToastKind {
+    Saved,
+    Recording,
+    Info,
+    Error,
+}
+
+/// Pops up a short message (if popups are on) for a few seconds: a title and an
+/// optional second line.
+pub fn toast(kind: ToastKind, title: impl Into<String>, subtitle: Option<String>) {
     {
         let mut m = hud().model.lock();
         if !m.popup {
@@ -178,7 +187,7 @@ pub fn toast(kind: ToastKind, title: String, subtitle: Option<String>) {
         }
         m.toast = Some(Toast {
             kind,
-            title,
+            title: title.into(),
             subtitle,
             forced: false,
         });

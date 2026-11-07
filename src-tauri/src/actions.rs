@@ -10,11 +10,12 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::engine::SavedClip;
 use crate::error::{AppError, AppResult, ErrorCode};
-use crate::events::{self, CaptureIssue, ToastKind};
+use crate::events::{self, CaptureIssue};
 use crate::export::manager::{Finish, OnDone};
 use crate::export::probe::MediaInfo;
 use crate::export::{ExportAudioTrack, ExportRequest};
 use crate::hotkeys::HotkeyAction;
+use crate::hud::{self, ToastKind};
 use crate::settings::ExportDefaults;
 use crate::state::AppState;
 use crate::ui;
@@ -31,7 +32,7 @@ pub fn on_hotkey(app: &AppHandle, action: HotkeyAction) {
 
 /// Shows a failure on the overlay (`headline` / the error) and in the window.
 fn report_error(app: &AppHandle, kind: &str, headline: &str, e: &AppError) {
-    events::toast(ToastKind::Error, headline, Some(e.message.clone()));
+    hud::toast(ToastKind::Error, headline, Some(e.message.clone()));
     let shown = AppError {
         message: format!("{headline}: {}", e.message),
         ..e.clone()
@@ -154,7 +155,7 @@ fn after_save(app: &AppHandle, state: &AppState, clip: &SavedClip) {
     if path.starts_with(state.paths.staging_dir(&settings)) {
         // Re-encode-on-save: the clip is ready (sound, clipboard, ...) once the
         // re-encoded file is in the clips folder.
-        events::toast(
+        hud::toast(
             ToastKind::Saved,
             title,
             Some(format!(
@@ -194,7 +195,7 @@ fn clip_ready(
         false
     };
     if popup {
-        events::toast(
+        hud::toast(
             ToastKind::Saved,
             title,
             Some(ready_detail(duration_sec, copied)),
@@ -467,7 +468,7 @@ pub fn toggle_pause(app: &AppHandle) {
                     crate::engine::BufferState::Paused => "Buffer paused",
                     _ => "Buffer running",
                 };
-                events::toast(ToastKind::Info, text, None);
+                hud::toast(ToastKind::Info, text, None);
             }
             Err(e) => report_error(&app, "start-failed", "Buffer not changed", &e),
         }
@@ -488,10 +489,10 @@ pub fn toggle_recording(app: &AppHandle) {
 pub fn toggle_recording_now(app: &AppHandle) -> AppResult<()> {
     let state = app.state::<AppState>();
     match state.engine.toggle_recording(game_now(&state).as_deref())? {
-        None => events::toast(ToastKind::Recording, "Recording…", None),
+        None => hud::toast(ToastKind::Recording, "Recording…", None),
         Some(path) => {
             state.clips.set_last_saved(&path);
-            events::toast(ToastKind::Saved, "Recording saved", None);
+            hud::toast(ToastKind::Saved, "Recording saved", None);
             if let Ok(info) = state.clips.info(&path) {
                 events::emit(app, events::CLIP_SAVED, info);
             }
@@ -511,7 +512,7 @@ pub fn open_last_clip(app: &AppHandle) {
         Some(p) => {
             let _ = app.opener().open_path(p.to_string_lossy(), None::<&str>);
         }
-        None => events::toast(ToastKind::Info, "No clips yet", None),
+        None => hud::toast(ToastKind::Info, "No clips yet", None),
     }
 }
 
@@ -519,7 +520,7 @@ pub fn open_editor_last(app: &AppHandle) {
     match last_clip(app) {
         Some(p) => ui::open_editor(app, &p),
         None => {
-            events::toast(ToastKind::Info, "No clips yet", None);
+            hud::toast(ToastKind::Info, "No clips yet", None);
             ui::show_main(app, Some("clips"));
         }
     }
@@ -557,7 +558,7 @@ pub fn export_events(app: AppHandle) -> crate::export::manager::EventSink {
         ExportEvent::Progress(p) => events::emit(&app, events::EXPORT_PROGRESS, p),
         ExportEvent::Completed { result: r, toast } => {
             if toast {
-                events::toast(ToastKind::Saved, "Export finished", None);
+                hud::toast(ToastKind::Saved, "Export finished", None);
             }
             if let Some(state) = app.try_state::<AppState>() {
                 state.clips.invalidate(Path::new(&r.output_path));
