@@ -159,9 +159,7 @@ impl Live {
     /// Same as a hotkey save: wait for audio to catch up with "now", then remux.
     fn save(&self, duration_us: i64, name: &str) -> PathBuf {
         let newest = self.buffer.stats().newest_us;
-        let end = self
-            .buffer
-            .wait_for_streams(newest, Duration::from_millis(600));
+        let end = self.buffer.wait_for_streams(newest);
         let snap = self.buffer.snapshot(duration_us, end).expect("snapshot");
         let path = self.dir.path().join(name);
         let clip = write_snapshot(&snap, &path, Container::Mp4, None).expect("write");

@@ -58,8 +58,6 @@ pub struct Epoch {
     pub source_name: String,
 }
 
-impl Epoch {}
-
 /// A packet as produced by an encoder.
 #[derive(Clone)]
 pub struct NewPacket {
@@ -183,27 +181,17 @@ struct Inner {
     total_bytes: u64,
     /// Newest timestamp end per stream (to wait for lagging audio on save).
     stream_end_us: Vec<i64>,
-    taps: Vec<crossbeam_channel::Sender<TapPacket>>,
+    taps: Vec<crossbeam_channel::Sender<OwnedPacket>>,
     write_error: Option<String>,
 }
+
+/// How long a save waits for a lagging stream (audio) to reach the cut.
+const LAGGING_STREAM_WAIT: Duration = Duration::from_millis(700);
 
 pub struct ReplayBuffer {
     inner: Mutex<Inner>,
     pushed: Condvar,
     next_segment_id: AtomicU64,
-}
-
-/// A packet forwarded live to a recording.
-#[derive(Clone)]
-pub struct TapPacket {
-    pub stream: u8,
-    pub pts: i64,
-    pub dts: i64,
-    pub duration: i64,
-    pub key: bool,
-    /// Presentation time in media microseconds.
-    pub ts_us: i64,
-    pub data: Bytes,
 }
 
 impl ReplayBuffer {
@@ -285,7 +273,7 @@ impl ReplayBuffer {
 
         // Live taps (manual recording) get every packet.
         if !g.taps.is_empty() {
-            let tp = TapPacket {
+            let tp = OwnedPacket {
                 stream: pkt.stream,
                 pts: pkt.pts,
                 dts: pkt.dts,
@@ -427,10 +415,11 @@ impl ReplayBuffer {
         }
     }
 
-    /// Waits (up to `timeout`) until every stream has data up to `until_us`.
-    /// Audio is encoded with ~100 ms latency, so a save waits for it to catch up.
-    pub fn wait_for_streams(&self, until_us: i64, timeout: Duration) -> i64 {
-        let deadline = Instant::now() + timeout;
+    /// Waits (briefly) until every stream has data up to `until_us`: audio is
+    /// encoded behind video, so a save or a stopped recording lets it catch up.
+    /// Returns where all streams end, at most `until_us`.
+    pub fn wait_for_streams(&self, until_us: i64) -> i64 {
+        let deadline = Instant::now() + LAGGING_STREAM_WAIT;
         let mut g = self.inner.lock();
         loop {
             let min_end = g.stream_end_us.iter().copied().min().unwrap_or(i64::MIN);
@@ -470,7 +459,7 @@ impl ReplayBuffer {
 
     /// Starts a live tap for manual recording: returns everything from the most
     /// recent keyframe plus a channel receiving all later packets.
-    pub fn tap(&self) -> AppResult<(Snapshot, crossbeam_channel::Receiver<TapPacket>)> {
+    pub fn tap(&self) -> AppResult<(Snapshot, crossbeam_channel::Receiver<OwnedPacket>)> {
         let mut g = self.inner.lock();
         let epoch = g.epoch.clone().ok_or_else(|| {
             AppError::new(ErrorCode::NotRunning, "the replay buffer is not running")
@@ -499,7 +488,8 @@ pub struct Snapshot {
     pub end_us: i64,
 }
 
-/// A packet read back from the buffer.
+/// A buffered packet: read back, or forwarded live to a recording.
+#[derive(Clone)]
 pub struct OwnedPacket {
     pub stream: u8,
     pub pts: i64,

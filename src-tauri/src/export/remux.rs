@@ -2,9 +2,10 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 use crate::av::{self, Muxer, Packet, StreamSpec};
-use crate::buffer::{Snapshot, StreamKind};
+use crate::buffer::{Epoch, OwnedPacket, Snapshot, StreamKind};
 use crate::error::{AppError, AppResult, ErrorCode};
 use crate::settings::Container;
 
@@ -92,57 +93,100 @@ fn write_inner(
     container: Container,
     cancel: Option<&AtomicBool>,
 ) -> AppResult<()> {
-    let epoch = &snap.epoch;
-    let mut mux = Muxer::create(tmp, container.ffmpeg_format())?;
-    let mut first_audio = true;
-    for s in &epoch.streams {
-        let default = match s.kind {
-            StreamKind::Video => true,
-            StreamKind::Audio => std::mem::replace(&mut first_audio, false),
-        };
-        mux.add_stream(StreamSpec {
-            params: &s.params,
-            time_base: s.time_base,
-            title: Some(&s.title),
-            language: None,
-            default,
-        })?;
-    }
-    mux.set_metadata("encoder", "Vido");
-    mux.set_metadata("comment", &format!("Captured from {}", epoch.source_name));
-    mux.write_header(container == Container::Mp4)?;
-
-    let us = av::q(1, 1_000_000);
-    let bases: Vec<i64> = epoch
-        .streams
-        .iter()
-        .map(|s| av::rescale(snap.start_us, us, s.time_base))
-        .collect();
-    let mut wrote_video = false;
+    let mut w = ClipWriter::create(
+        tmp,
+        container.ffmpeg_format(),
+        container == Container::Mp4,
+        &snap.epoch,
+        snap.start_us,
+    )?;
     for p in snap.packets() {
         if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
             return Err(AppError::new(ErrorCode::Cancelled, "cancelled"));
         }
-        let p = p?;
+        w.write(&p?)?;
+    }
+    w.finish()
+}
+
+/// Writes packets of one buffer epoch to a file without re-encoding, with
+/// timestamps moved so that `start_us` (a video keyframe) is t = 0.
+pub struct ClipWriter {
+    mux: Muxer,
+    epoch: Arc<Epoch>,
+    /// `start_us` in each stream's time base.
+    bases: Vec<i64>,
+    wrote_video: bool,
+}
+
+impl ClipWriter {
+    /// `faststart`: index at the front (MP4).
+    pub fn create(
+        path: &Path,
+        format: &str,
+        faststart: bool,
+        epoch: &Arc<Epoch>,
+        start_us: i64,
+    ) -> AppResult<Self> {
+        let mut mux = Muxer::create(path, format)?;
+        let mut first_audio = true;
+        for s in &epoch.streams {
+            let default = match s.kind {
+                StreamKind::Video => true,
+                StreamKind::Audio => std::mem::replace(&mut first_audio, false),
+            };
+            mux.add_stream(StreamSpec {
+                params: &s.params,
+                time_base: s.time_base,
+                title: Some(&s.title),
+                language: None,
+                default,
+            })?;
+        }
+        mux.set_metadata("encoder", "Vido");
+        mux.set_metadata("comment", &format!("Captured from {}", epoch.source_name));
+        mux.write_header(faststart)?;
+        let us = av::q(1, 1_000_000);
+        let bases = epoch
+            .streams
+            .iter()
+            .map(|s| av::rescale(start_us, us, s.time_base))
+            .collect();
+        Ok(Self {
+            mux,
+            epoch: epoch.clone(),
+            bases,
+            wrote_video: false,
+        })
+    }
+
+    /// Writes `p`; packets from before the start are skipped.
+    pub fn write(&mut self, p: &OwnedPacket) -> AppResult<()> {
         let idx = usize::from(p.stream);
-        let base = bases[idx];
-        let mut pkt = Packet::from_data(&p.data)?;
+        let base = self.bases[idx];
         let pts = p.pts - base;
-        let dts = (p.dts - base).min(pts);
+        if pts < 0 {
+            return Ok(());
+        }
+        let mut pkt = Packet::from_data(&p.data)?;
         pkt.set_pts(pts);
-        pkt.set_dts(dts);
+        pkt.set_dts((p.dts - base).min(pts));
         pkt.set_duration(p.duration);
         pkt.set_key(p.key);
-        if epoch.streams[idx].kind == StreamKind::Video {
-            wrote_video = true;
+        if self.epoch.streams[idx].kind == StreamKind::Video {
+            self.wrote_video = true;
         }
-        mux.write_packet(&mut pkt, idx)?;
+        self.mux.write_packet(&mut pkt, idx)
     }
-    if !wrote_video {
-        return Err(AppError::new(
-            ErrorCode::BufferEmpty,
-            "no video in the selected range",
-        ));
+
+    /// Completes the file; fails when no video was written.
+    pub fn finish(self) -> AppResult<()> {
+        if !self.wrote_video {
+            return Err(AppError::new(
+                ErrorCode::BufferEmpty,
+                "no video in the selected range",
+            ));
+        }
+        self.mux.finish()
     }
-    mux.finish()
 }

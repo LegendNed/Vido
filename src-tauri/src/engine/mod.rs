@@ -834,10 +834,7 @@ impl Engine {
         // The buffer holds a little extra (keyframe margin, whole segments); the clip is
         // the configured length, or - for a second save soon after the last one
         // ("Make it longer") - everything since that clip's start.
-        let end = self
-            .inner
-            .buffer
-            .wait_for_streams(end_us, Duration::from_millis(700));
+        let end = self.inner.buffer.wait_for_streams(end_us);
         let epoch = self.inner.buffer.epoch().map(|e| e.id);
         let window =
             Duration::from_secs(u64::from(crate::limits::limits().saving.extend_window_secs));
