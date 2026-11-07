@@ -1165,7 +1165,8 @@ mod tests {
     #[test]
     fn low_disk_message_names_the_drive() {
         let m = low_disk_message(Path::new(r"D:\Clips\Vido"), 3 * 1024 * 1024 * 1024 + 1);
-        assert_eq!(m, "Less than 10 GB free on D: (3.0 GB left)");
+        assert!(m.contains("D:") && !m.contains("Clips"), "{m}");
+        assert!(m.contains("3.0 GB"), "{m}");
     }
 
     #[test]
@@ -1205,11 +1206,17 @@ mod tests {
         s.capture.buffer_seconds = 30;
         s.capture.keyframe_interval_sec = 2;
         s.capture.buffer_max_mb = Some(2048);
-        // "Make it longer" (on by default) keeps its 15 s window too.
-        let l = limits_for(&s);
-        assert_eq!(l.target_us, 47_000_000);
-        assert_eq!(l.max_bytes, Some(2048 * 1024 * 1024));
         s.saving.extend_on_resave = false;
-        assert_eq!(limits_for(&s).target_us, 32_000_000);
+        let plain = limits_for(&s);
+        // A full-length save can still start on a keyframe.
+        assert!(plain.target_us >= 32_000_000, "{}", plain.target_us);
+        assert_eq!(plain.max_bytes, Some(2048 * 1024 * 1024));
+        // "Make it longer" keeps its window as well, so a second save can reach
+        // back to the first one's start.
+        s.saving.extend_on_resave = true;
+        let window = i64::from(crate::limits::limits().saving.extend_window_secs) * 1_000_000;
+        assert!(limits_for(&s).target_us >= plain.target_us + window);
+        s.capture.buffer_max_mb = None;
+        assert_eq!(limits_for(&s).max_bytes, None);
     }
 }

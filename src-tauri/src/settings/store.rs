@@ -98,11 +98,14 @@ mod tests {
     #[test]
     fn rejects_invalid_and_keeps_old() {
         let dir = tempfile::tempdir().unwrap();
-        let (store, _) = SettingsStore::load(dir.path().join("settings.json"));
-        let mut s = store.get();
+        let path = dir.path().join("settings.json");
+        let (store, _) = SettingsStore::load(path.clone());
+        let before = store.get();
+        let mut s = before.clone();
         s.capture.buffer_seconds = 1;
         assert!(store.replace(s).is_err());
-        assert_eq!(store.get().capture.buffer_seconds, 30);
+        assert_eq!(store.get(), before);
+        assert_eq!(SettingsStore::load(path).0.get(), before, "nothing written");
     }
 
     #[test]
@@ -111,7 +114,8 @@ mod tests {
         let path = dir.path().join("settings.json");
         std::fs::write(&path, "{ not json").unwrap();
         let (store, notes) = SettingsStore::load(path);
-        assert_eq!(store.get(), Settings::default());
+        // This PC's defaults (they differ from `Settings::default()` on Windows 10).
+        assert_eq!(store.get(), Settings::for_this_pc());
         assert_eq!(notes.len(), 1);
         let backups = std::fs::read_dir(dir.path())
             .unwrap()

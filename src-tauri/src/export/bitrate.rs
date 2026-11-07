@@ -70,32 +70,73 @@ mod tests {
     use super::*;
 
     #[test]
-    fn target_size_bitrate() {
-        // 20 MB, 30 s, 128 kbps audio:
-        // 20e6*8/1000 = 160000 kbit * 0.96 * 0.98 = 150528 kbit / 30 s = 5017.6 kbps - 128 = 4889
-        assert_eq!(bitrate_for_target_size(20.0, 30.0, 128), 4889);
-        // Result + audio must fit the target.
-        let v = bitrate_for_target_size(8.0, 60.0, 96);
-        assert!(estimate_bytes(v, 96, 60.0) <= 8_000_000);
+    fn target_size_bitrate_fits_the_target() {
+        for (mb, secs, audio) in [(20.0, 30.0, 128), (8.0, 60.0, 96), (50.0, 5.0, 320)] {
+            let v = bitrate_for_target_size(mb, secs, audio);
+            assert!(v > MIN_VIDEO_KBPS, "{mb} MB / {secs} s");
+            let bytes = estimate_bytes(v, audio, secs);
+            assert!(
+                bytes <= (mb * 1_000_000.0) as u64,
+                "{mb} MB / {secs} s: {bytes}"
+            );
+            // ...without wasting much of it.
+            assert!(
+                bytes as f64 >= mb * 1_000_000.0 * 0.85,
+                "{mb} MB / {secs} s: {bytes}"
+            );
+        }
+        // Longer clips and more audio leave less for the video.
+        assert!(
+            bitrate_for_target_size(20.0, 60.0, 128) < bitrate_for_target_size(20.0, 30.0, 128)
+        );
+        assert!(
+            bitrate_for_target_size(20.0, 30.0, 320) < bitrate_for_target_size(20.0, 30.0, 128)
+        );
         // Impossible targets clamp to the minimum.
         assert_eq!(bitrate_for_target_size(0.5, 600.0, 320), MIN_VIDEO_KBPS);
         assert_eq!(bitrate_for_target_size(10.0, 0.0, 128), MIN_VIDEO_KBPS);
+        assert_eq!(bitrate_for_target_size(0.0, 30.0, 128), MIN_VIDEO_KBPS);
     }
 
     #[test]
-    fn estimates_scale_with_quality_and_codec() {
-        let q23 = estimate_quality_kbps(VideoCodec::H264, 23, 1920, 1080, 60.0);
-        let q29 = estimate_quality_kbps(VideoCodec::H264, 29, 1920, 1080, 60.0);
-        assert!((q23 as f64 / q29 as f64 - 2.0).abs() < 0.05);
-        assert!(estimate_quality_kbps(VideoCodec::Av1, 23, 1920, 1080, 60.0) < q23);
-        assert_eq!(estimate_bytes(1000, 0, 8.0), 1_020_000);
+    fn size_estimate_covers_the_streams() {
+        let raw = |kbps: u64, secs: u64| kbps * 1000 / 8 * secs;
+        assert!(estimate_bytes(1000, 0, 8.0) >= raw(1000, 8));
+        assert!(estimate_bytes(1000, 160, 8.0) >= raw(1160, 8));
+        assert!(estimate_bytes(1000, 160, 16.0) > estimate_bytes(1000, 160, 8.0));
+        assert_eq!(estimate_bytes(1000, 160, -1.0), 0);
+    }
+
+    #[test]
+    fn quality_estimates_follow_quality_codec_and_size() {
+        let est = |codec, q, w, h, fps| estimate_quality_kbps(codec, q, w, h, fps);
+        let q23 = est(VideoCodec::H264, 23, 1920, 1080, 60.0);
+        // Higher CRF-style numbers mean smaller files.
+        assert!(est(VideoCodec::H264, 29, 1920, 1080, 60.0) < q23);
+        assert!(est(VideoCodec::H264, 18, 1920, 1080, 60.0) > q23);
+        // Newer codecs need less for the same quality.
+        assert!(est(VideoCodec::Hevc, 23, 1920, 1080, 60.0) < q23);
+        assert!(est(VideoCodec::Av1, 23, 1920, 1080, 60.0) < q23);
+        // More pixels or frames cost more.
+        assert!(est(VideoCodec::H264, 23, 2560, 1440, 60.0) > q23);
+        assert!(est(VideoCodec::H264, 23, 1920, 1080, 30.0) < q23);
+        // Tiny, very compressed outputs still get a usable bitrate.
+        assert!(est(VideoCodec::Av1, 51, 16, 16, 1.0) > 0);
     }
 
     #[test]
     fn starvation_and_correction() {
         assert!(is_starved(300, 2560, 1440, 60.0));
         assert!(!is_starved(8000, 1920, 1080, 60.0));
-        // 10 % overshoot → ~14 % lower bitrate next try.
-        assert_eq!(corrected_bitrate(5000, 20_000_000, 22_000_000), 4318);
+        assert!(
+            !is_starved(1000, 0, 0, 0.0),
+            "degenerate sizes do not divide by zero"
+        );
+        // An overshoot lowers the bitrate by at least the miss.
+        let next = corrected_bitrate(5000, 20_000_000, 22_000_000);
+        assert!(next < 5000 * 20 / 22, "{next}");
+        assert!(next > 5000 / 2, "{next}");
+        assert_eq!(corrected_bitrate(5000, 20_000_000, 0), 5000);
+        assert_eq!(corrected_bitrate(200, 1, 1_000_000), MIN_VIDEO_KBPS);
     }
 }

@@ -296,8 +296,31 @@ fn estimate_reports_copy_and_size() {
     r.bitrate_kbps = 8000;
     let e = estimate(&r, &info(), &KF).unwrap();
     assert!(!e.will_copy_video);
-    // 9.5 s * (8000 + 3*160) kbps / 8 * 1.02
+    // The requested video bitrate plus every kept track, over the trimmed length.
+    assert_eq!(e.audio_bitrate_kbps, 3 * 160);
     assert_eq!(e.estimated_bytes, bitrate::estimate_bytes(8000, 480, 9.5));
+}
+
+#[test]
+fn estimate_warns_about_starved_or_impossible_sizes() {
+    let mut r = req();
+    r.stream_copy = false;
+    r.rate_mode = RateMode::Bitrate;
+    r.bitrate_kbps = 8000;
+    assert!(estimate(&r, &info(), &KF).unwrap().warnings.is_empty());
+    // 300 kbps for 1440p60 will look blocky.
+    r.bitrate_kbps = 300;
+    assert!(!estimate(&r, &info(), &KF).unwrap().warnings.is_empty());
+
+    let mut r = req();
+    r.rate_mode = RateMode::TargetSize;
+    r.target_size_mb = 25.0;
+    assert!(estimate(&r, &info(), &KF).unwrap().warnings.is_empty());
+    // The whole 30 s with three audio tracks can't fit in the smallest target.
+    r.trim_start = 0.0;
+    r.trim_end = 30.0;
+    r.target_size_mb = crate::limits::limits().export.target_size_mb.min;
+    assert!(!estimate(&r, &info(), &KF).unwrap().warnings.is_empty());
 }
 
 #[test]

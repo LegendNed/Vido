@@ -488,16 +488,23 @@ impl VideoEncoder {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::encode::def_by_name;
+    use crate::encode::ENCODERS;
 
     #[test]
-    fn quality_mapping_stays_in_range() {
-        let svt = def_by_name("libsvtav1").unwrap();
-        assert_eq!(native_quality(svt, 25), 35);
-        assert_eq!(native_quality(svt, 99), 63);
-        let nv = def_by_name("h264_nvenc").unwrap();
-        assert_eq!(native_quality(nv, 0), 1);
-        assert_eq!(native_quality(nv, 23), 23);
+    fn quality_mapping_is_ordered_and_clamped() {
+        for def in ENCODERS {
+            let native: Vec<u32> = (0..=51).map(|q| native_quality(def, q)).collect();
+            // 0 is lossless/invalid for several encoders; the scale starts at 1.
+            assert!(native[0] >= 1, "{}", def.name);
+            // A higher quality number never means a better quality setting.
+            assert!(native.windows(2).all(|w| w[0] <= w[1]), "{}", def.name);
+            assert!(native[51] > native[0], "{}", def.name);
+            // Out-of-range input stays at the top of the encoder's range.
+            assert_eq!(native_quality(def, 99), native[51], "{}", def.name);
+        }
+        // SVT-AV1's CRF tops out at 63.
+        let svt = ENCODERS.iter().find(|d| d.name == "libsvtav1").unwrap();
+        assert!(native_quality(svt, 99) <= 63);
     }
 
     #[test]

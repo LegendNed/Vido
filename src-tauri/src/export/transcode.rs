@@ -722,12 +722,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn atempo_chains_cover_range() {
+    fn atempo_chains_multiply_to_the_speed() {
         assert!(atempo_chain(1.0).is_empty());
-        assert_eq!(atempo_chain(2.0), ["atempo=2.000000"]);
-        assert_eq!(atempo_chain(4.0), ["atempo=2.0", "atempo=2.000000"]);
-        assert_eq!(atempo_chain(0.25), ["atempo=0.5", "atempo=0.500000"]);
-        assert_eq!(atempo_chain(0.75), ["atempo=0.750000"]);
+        for speed in [0.1, 0.25, 0.3, 0.5, 0.75, 1.5, 2.0, 3.0, 4.0, 10.0] {
+            let factors: Vec<f64> = atempo_chain(speed)
+                .iter()
+                .map(|f| f.strip_prefix("atempo=").unwrap().parse().unwrap())
+                .collect();
+            // Each atempo filter accepts 0.5–2.0.
+            assert!(
+                factors.iter().all(|f| (0.5..=2.0).contains(f)),
+                "{speed}: {factors:?}"
+            );
+            let product: f64 = factors.iter().product();
+            assert!((product - speed).abs() < 1e-5, "{speed}: {factors:?}");
+        }
+    }
+
+    /// Every `[label]` in `parts`, as (inputs, outputs) of the chains.
+    fn labels(parts: &[String]) -> (Vec<String>, Vec<String>) {
+        let (mut ins, mut outs) = (Vec::new(), Vec::new());
+        for p in parts {
+            let mut rest = p.as_str();
+            let mut at_start = true;
+            while let Some(open) = rest.find('[') {
+                let close = rest[open..].find(']').unwrap() + open;
+                let label = rest[open + 1..close].to_string();
+                if at_start && open == 0 {
+                    ins.push(label);
+                } else {
+                    outs.push(label);
+                    at_start = false;
+                }
+                rest = &rest[close + 1..];
+            }
+        }
+        (ins, outs)
     }
 
     #[test]
@@ -740,15 +770,31 @@ mod tests {
             (2, vec![("m0_1".to_string(), 0.5)]),
         ];
         let parts = audio_input_filters(&feeds, 1.0, 4.0);
-        let prep = "atrim=start=1.000000:end=4.000000,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo";
-        assert_eq!(
-            parts,
-            [
-                format!("[a1_in]{prep},asplit=2[a1_s0][a1_s1]"),
-                "[a1_s0]volume=1.0000[m0_0]".to_string(),
-                "[a1_s1]volume=1.0000[m1_0]".to_string(),
-                format!("[a2_in]{prep},volume=0.5000[m0_1]"),
-            ]
-        );
+        let (ins, outs) = labels(&parts);
+        // Each decoded stream is read exactly once...
+        for stream in ["a1_in", "a2_in"] {
+            assert_eq!(ins.iter().filter(|l| *l == stream).count(), 1, "{parts:?}");
+        }
+        // ...every output label is produced exactly once...
+        for out in ["m0_0", "m1_0", "m0_1"] {
+            assert_eq!(outs.iter().filter(|l| *l == out).count(), 1, "{parts:?}");
+        }
+        // ...and every intermediate label is produced once and read once.
+        for l in outs.iter().filter(|l| !l.starts_with('m')) {
+            assert_eq!(outs.iter().filter(|o| *o == l).count(), 1, "{parts:?}");
+            assert_eq!(ins.iter().filter(|i| *i == l).count(), 1, "{parts:?}");
+        }
+        // Each chain trims to the range and applies its own gain.
+        assert!(parts
+            .iter()
+            .all(|p| !p.contains("_in]") || p.contains("atrim=start=1")));
+        let chain_of = |label: &str| {
+            parts
+                .iter()
+                .find(|p| p.ends_with(&format!("[{label}]")))
+                .unwrap()
+        };
+        assert!(chain_of("m0_1").contains("volume=0.5"), "{parts:?}");
+        assert!(chain_of("m0_0").contains("volume=1"), "{parts:?}");
     }
 }

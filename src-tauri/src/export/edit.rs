@@ -425,13 +425,18 @@ mod tests {
     }
 
     #[test]
-    fn mov_saves_as_mp4_but_cannot_be_overridden() {
+    fn mov_saves_in_the_chosen_container_but_cannot_be_overridden() {
         let dir = tempfile::tempdir().unwrap();
         let input = clip(&dir, "clip.mov");
         let i = info(Some(VideoCodec::H264), "h264", "aac");
-        let r = save_request(&input, &original_request(&input), &i, SaveEditMode::New).unwrap();
-        assert_eq!(r.container, Container::Mp4);
-        assert!(r.output_path.unwrap().ends_with("clip_edit.mp4"));
+        let mut editor = original_request(&input);
+        editor.container = Container::Mkv;
+        let r = save_request(&input, &editor, &i, SaveEditMode::New).unwrap();
+        // The name follows the export container, not the source's extension.
+        assert_eq!(
+            r.output_path.as_deref(),
+            Some(dir.path().join("clip_edit.mkv").to_string_lossy().as_ref())
+        );
         let e =
             save_request(&input, &editor_request(&input), &i, SaveEditMode::Override).unwrap_err();
         assert_eq!(e.field.as_deref(), Some("inputPath"));

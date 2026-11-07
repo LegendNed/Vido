@@ -824,10 +824,15 @@ mod tests {
     }
 
     #[test]
-    fn buffer_duration_calculations() {
-        // 30 s at 20 Mbps + 192 kbps audio ≈ 85 MB incl. headroom.
-        let b = estimate_buffer_bytes(30, 20_192);
-        assert_eq!(b, 34 * 20_192 * 1000 / 8);
+    fn buffer_size_estimate_and_storage_choice() {
+        // The buffer can hold up to one segment more than its length (see
+        // `keeps_configured_duration_and_evicts_old_segments`): the estimate covers it.
+        let kbps = 20_192;
+        let b = estimate_buffer_bytes(30, kbps);
+        let held_us = 30_000_000 + SEGMENT_TARGET_US;
+        assert!(b >= held_us as u64 * u64::from(kbps) / 8_000, "{b}");
+        assert!(estimate_buffer_bytes(60, kbps) > b);
+        assert!(estimate_buffer_bytes(30, 2 * kbps) > b);
         assert!(auto_storage_is_memory(b, 32 << 30));
         // 10 minutes at 50 Mbps → disk.
         assert!(!auto_storage_is_memory(

@@ -120,10 +120,6 @@ pub const ENCODERS: &[EncoderDef] = &[
     },
 ];
 
-pub fn def_by_name(name: &str) -> Option<&'static EncoderDef> {
-    ENCODERS.iter().find(|d| d.name == name)
-}
-
 fn vendor_rank(v: Vendor) -> u8 {
     match v {
         Vendor::Nvidia => 0,

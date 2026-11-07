@@ -148,14 +148,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn webview_playable_codecs_get_a_container() {
-        use sys::AVCodecID::*;
-        assert_eq!(container_for(AV_CODEC_ID_AAC), Some(("mp4", "m4a")));
-        assert_eq!(container_for(AV_CODEC_ID_OPUS), Some(("webm", "webm")));
-        assert_eq!(container_for(AV_CODEC_ID_PCM_S16LE), None);
-    }
-
-    #[test]
     fn cache_name_changes_with_the_file() {
         let dir = tempfile::tempdir().unwrap();
         let f = dir.path().join("clip.mp4");

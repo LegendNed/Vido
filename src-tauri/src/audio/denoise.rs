@@ -62,19 +62,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keeps_length_and_constant_delay() {
+    fn delay_stays_constant_for_any_block_size() {
         let mut d = Denoiser::new();
-        // Arbitrary block sizes (AAC frames are 1024).
-        let mut total_out = 0;
-        for n in [1024usize, 1024, 777, 1024, 3] {
+        // Arbitrary block sizes (AAC frames are 1024). Samples in flight (queued
+        // input plus pending output) are the delay: it must never drift, or the
+        // microphone slides out of sync with the video.
+        for n in [1024usize, 1024, 777, 1024, 3, 480, 1, 2000] {
             let mut buf = vec![0.1f32; n * 2];
             d.process_stereo(&mut buf);
-            total_out += n;
-            assert_eq!(buf.len(), n * 2);
+            assert_eq!(d.input.len() + d.output.len(), DENOISE_DELAY, "after {n}");
         }
-        assert_eq!(total_out, 1024 * 3 + 777 + 3);
-        // Queued input never exceeds one RNNoise frame.
-        assert!(d.input.len() < DenoiseState::FRAME_SIZE);
     }
 
     #[test]

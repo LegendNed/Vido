@@ -103,11 +103,8 @@ fn make_clip(dir: &Path) -> PathBuf {
             }
         }
         frame.set_pts(i);
-        let tbv = venc.time_base();
         venc.encode(Some(&mut frame), false, &mut |p| {
-            let mut c = p.try_clone()?;
-            let _ = tbv;
-            mux.write_packet(&mut c, 0)
+            mux.write_packet(&mut p.try_clone()?, 0)
         })
         .unwrap();
         // Audio up to this video frame's end.

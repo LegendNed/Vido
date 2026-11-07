@@ -191,13 +191,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icons_are_32x32_rgba_with_transparent_corners() {
-        let img = icon(BufferState::Buffering, true);
-        assert_eq!((img.width(), img.height()), (32, 32));
-        let rgba = img.rgba();
-        assert_eq!(rgba.len(), 32 * 32 * 4);
-        assert_eq!(rgba[3], 0, "top-left corner transparent");
-        let center = (16 * 32 + 16) * 4;
-        assert!(rgba[center] > 200, "red dot in the middle");
+    fn each_state_has_its_own_square_icon() {
+        let states = [
+            (BufferState::Stopped, false),
+            (BufferState::Buffering, false),
+            (BufferState::Paused, false),
+            (BufferState::Error, false),
+            (BufferState::Buffering, true),
+        ];
+        let icons: Vec<Vec<u8>> = states
+            .iter()
+            .map(|&(s, rec)| {
+                let img = icon(s, rec);
+                assert_eq!(img.width(), img.height());
+                assert_eq!(img.rgba().len(), (img.width() * img.height() * 4) as usize);
+                img.rgba().to_vec()
+            })
+            .collect();
+        for i in 0..icons.len() {
+            for j in i + 1..icons.len() {
+                assert_ne!(icons[i], icons[j], "{:?} vs {:?}", states[i], states[j]);
+            }
+        }
     }
 }

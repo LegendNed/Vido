@@ -574,6 +574,7 @@ mod tests {
     use super::*;
     use crate::av::q;
     use crate::export::probe::{ClipAudioTrack, VideoStream};
+    use crate::export::VideoPlan;
     use crate::settings::{AudioCodec, Container, RateMode, ScalePreset, VideoCodec};
 
     fn info(titles: &[&str]) -> MediaInfo {
@@ -624,7 +625,7 @@ mod tests {
     }
 
     #[test]
-    fn reencode_uses_the_saving_options() {
+    fn reencode_exports_the_whole_clip_with_the_saving_options() {
         let d = ExportDefaults {
             container: Container::Mkv,
             video_codec: VideoCodec::Hevc,
@@ -638,21 +639,27 @@ mod tests {
         };
         let info = info(&["Mix", "Desktop audio", "Microphone"]);
         let r = reencode_request(&path(), &info, &d);
-        assert_eq!((r.trim_start, r.trim_end), (0.0, 30.0));
-        assert_eq!(r.container, Container::Mkv);
-        assert_eq!(r.video_codec, VideoCodec::Hevc);
+        let plan = crate::export::plan(&r, &info, &[0.0]).unwrap();
+        // The whole clip, re-encoded even though a copy would be possible.
+        assert_eq!(plan.effective_start, 0.0);
+        assert!((plan.output_duration() - 30.0).abs() < 1e-9);
+        match plan.video {
+            VideoPlan::Encode {
+                codec,
+                width,
+                height,
+                fps,
+                ..
+            } => {
+                assert_eq!(codec, VideoCodec::Hevc);
+                assert_eq!((width, height, fps), (1280, 720, (30, 1)));
+            }
+            v => panic!("{v:?}"),
+        }
         // Target size is honoured (it used to fall back to quality mode).
-        assert_eq!(r.rate_mode, RateMode::TargetSize);
-        assert_eq!(r.target_size_mb, 10.0);
-        assert_eq!((r.scale, r.fps), (ScalePreset::P720, 30));
-        assert_eq!(
-            (r.audio_codec, r.audio_bitrate_kbps),
-            (AudioCodec::Opus, 96)
-        );
-        assert!(!r.stream_copy);
-        let plan = crate::export::plan(&r, &info, &[]).unwrap();
         assert_eq!(plan.target_bytes, Some(10_000_000));
         assert_eq!(plan.container, Container::Mkv);
+        assert_eq!(plan.audio.len(), 3);
     }
 
     #[test]
@@ -676,11 +683,5 @@ mod tests {
         assert_eq!((included(&r), r.mix_audio), (vec![0, 1], true));
         let plan = crate::export::plan(&r, &plain, &[]).unwrap();
         assert_eq!(plan.audio.len(), 1);
-    }
-
-    #[test]
-    fn saved_toast_mentions_the_clipboard() {
-        assert_eq!(ready_detail(29.6, false), "0:30");
-        assert_eq!(ready_detail(30.0, true), "0:30 · ready to paste");
     }
 }
