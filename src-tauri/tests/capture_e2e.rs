@@ -7,7 +7,6 @@
 #![cfg(windows)]
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -143,17 +142,14 @@ impl Live {
             st.duration_us as f64 / 1e6,
             st.bytes,
             st.segments,
-            self.video.stats.frames.load(Ordering::Relaxed),
-            self.video.stats.dropped.load(Ordering::Relaxed)
+            self.video.frames_encoded(),
+            self.video.dropped_frames()
         );
         if let Some(a) = &self.audio {
             println!("audio: {:?}", a.statuses());
         }
-        assert!(
-            self.video.stats.lost.lock().is_none(),
-            "{:?}",
-            self.video.stats.lost.lock()
-        );
+        let lost = self.video.take_failure();
+        assert!(lost.is_none(), "{lost:?}");
     }
 
     /// Same as a hotkey save: wait for audio to catch up with "now", then remux.

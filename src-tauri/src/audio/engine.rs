@@ -61,7 +61,7 @@ pub struct AudioEngine {
     go: Option<Sender<()>>,
     mixer: Option<JoinHandle<()>>,
     source_threads: Vec<JoinHandle<()>>,
-    pub failure: Arc<Mutex<Option<AppError>>>,
+    failure: Arc<Mutex<Option<AppError>>>,
 }
 
 fn live_from(t: &AudioTrackSettings) -> LiveParams {
@@ -297,6 +297,11 @@ impl AudioEngine {
                 s.shared.reopen.store(true, Ordering::SeqCst);
             }
         }
+    }
+
+    /// A source that stopped for good since the last call (the others keep going).
+    pub fn take_failure(&self) -> Option<AppError> {
+        self.failure.lock().take()
     }
 
     fn shutdown(&mut self) {

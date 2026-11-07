@@ -989,7 +989,7 @@ impl Engine {
             status.height = i.height;
             status.fps = (av::q2d(i.fps) * 100.0).round() / 100.0;
             status.video_bitrate_kbps = i.bitrate_kbps;
-            status.dropped_frames = s.video.stats.dropped.load(Ordering::Relaxed);
+            status.dropped_frames = s.video.dropped_frames();
             status.audio = s.audio.statuses();
         }
         status
@@ -1063,10 +1063,7 @@ impl Engine {
                 let s = st.session.take().expect("checked");
                 let err = s
                     .video
-                    .stats
-                    .lost
-                    .lock()
-                    .take()
+                    .take_failure()
                     .unwrap_or_else(|| AppError::new(ErrorCode::Capture, "capture stopped"));
                 lost_session = Some(s);
                 st.phase = BufferState::Waiting;
@@ -1080,7 +1077,7 @@ impl Engine {
             } else if let Some(s) = st.session.as_ref() {
                 {
                     // Black frames (exclusive fullscreen, protected content, minimized window).
-                    let black = s.video.stats.black.load(Ordering::Relaxed);
+                    let black = s.video.shows_black();
                     if black && !st.black_warned {
                         st.black_warned = true;
                         let msg = "The captured image has been black for several seconds.";
@@ -1115,7 +1112,7 @@ impl Engine {
                             st.lost_audio.remove(&a.id);
                         }
                     }
-                    if let Some(e) = s.audio.failure.lock().take() {
+                    if let Some(e) = s.audio.take_failure() {
                         issues.push(CaptureIssue::from_error("audio-failed", &e));
                     }
                 }

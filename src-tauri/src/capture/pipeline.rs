@@ -94,12 +94,12 @@ pub struct VideoInfo {
 }
 
 #[derive(Default)]
-pub struct VideoStats {
-    pub frames: AtomicU64,
-    pub dropped: AtomicU64,
-    pub black: AtomicBool,
-    pub finished: AtomicBool,
-    pub lost: Mutex<Option<AppError>>,
+struct VideoStats {
+    frames: AtomicU64,
+    dropped: AtomicU64,
+    black: AtomicBool,
+    finished: AtomicBool,
+    lost: Mutex<Option<AppError>>,
 }
 
 pub struct VideoPipeline {
@@ -107,7 +107,7 @@ pub struct VideoPipeline {
     stop: Arc<AtomicBool>,
     go: Option<crossbeam_channel::Sender<()>>,
     pub info: VideoInfo,
-    pub stats: Arc<VideoStats>,
+    stats: Arc<VideoStats>,
 }
 
 struct Pacer {
@@ -422,8 +422,27 @@ impl VideoPipeline {
         }
     }
 
+    /// The capture thread has ended (lost the source, or failed).
     pub fn is_finished(&self) -> bool {
         self.stats.finished.load(Ordering::SeqCst)
+    }
+
+    /// Why the capture thread ended, once (see [`Self::is_finished`]).
+    pub fn take_failure(&self) -> Option<AppError> {
+        self.stats.lost.lock().take()
+    }
+
+    pub fn frames_encoded(&self) -> u64 {
+        self.stats.frames.load(Ordering::Relaxed)
+    }
+
+    pub fn dropped_frames(&self) -> u64 {
+        self.stats.dropped.load(Ordering::Relaxed)
+    }
+
+    /// The latest frames were all black (with black-frame detection on).
+    pub fn shows_black(&self) -> bool {
+        self.stats.black.load(Ordering::Relaxed)
     }
 
     fn shutdown(&mut self) {
