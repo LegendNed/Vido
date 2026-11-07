@@ -33,8 +33,8 @@ impl HotkeyAction {
     pub fn label(self) -> &'static str {
         match self {
             Self::SaveClip => "Save clip",
-            Self::ToggleRecording => "Start/stop recording",
-            Self::TogglePause => "Pause/resume buffer",
+            Self::ToggleRecording => "Start / stop recording",
+            Self::TogglePause => "Pause / resume buffer",
             Self::OpenLastClip => "Open last clip",
             Self::OpenEditor => "Open editor",
         }

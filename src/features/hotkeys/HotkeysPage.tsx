@@ -6,43 +6,33 @@ import { commands } from "../../lib/tauri/commands";
 import { useEvent } from "../../lib/tauri/events";
 import type { HotkeyAction, HotkeySettings, HotkeyStatus } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import defaultSettings from "../../../config/default-settings.json";
 
-const ACTIONS: { action: HotkeyAction; key: keyof HotkeySettings; label: string; desc?: string }[] =
-  [
-    {
-      action: "saveClip",
-      key: "saveClip",
-      label: "Save clip",
-      desc: "Saves everything in the buffer - set its length on the Overview page.",
-    },
-    {
-      action: "toggleRecording",
-      key: "toggleRecording",
-      label: "Start / stop recording",
-      desc: "Manual recording to a file.",
-    },
-    { action: "togglePause", key: "togglePause", label: "Pause / resume buffer" },
-    {
-      action: "openLastClip",
-      key: "openLastClip",
-      label: "Open last clip",
-      desc: "In your default video player.",
-    },
-    {
-      action: "openEditor",
-      key: "openEditor",
-      label: "Open editor",
-      desc: "Edits the most recent clip.",
-    },
-  ];
+const ACTIONS: { action: HotkeyAction; label: string; desc?: string }[] = [
+  {
+    action: "saveClip",
+    label: "Save clip",
+    desc: "Saves everything in the buffer - set its length on the Overview page.",
+  },
+  {
+    action: "toggleRecording",
+    label: "Start / stop recording",
+    desc: "Manual recording to a file.",
+  },
+  { action: "togglePause", label: "Pause / resume buffer" },
+  {
+    action: "openLastClip",
+    label: "Open last clip",
+    desc: "In your default video player.",
+  },
+  {
+    action: "openEditor",
+    label: "Open editor",
+    desc: "Edits the most recent clip.",
+  },
+];
 
-const DEFAULTS: HotkeySettings = {
-  saveClip: "Ctrl+Shift+F6",
-  toggleRecording: "Ctrl+Shift+F9",
-  togglePause: "Ctrl+Shift+F10",
-  openLastClip: "Ctrl+Shift+F11",
-  openEditor: "Ctrl+Shift+F12",
-};
+const DEFAULTS: HotkeySettings = defaultSettings.hotkeys;
 
 export function HotkeysPage() {
   const settings = useApp((s) => s.settings);
@@ -86,9 +76,9 @@ export function HotkeysPage() {
         description="Click a shortcut, then press the new key combination."
       >
         {ACTIONS.map((a) => {
-          const value = h[a.key];
+          const value = h[a.action];
           const st = statuses.find((s) => s.action === a.action);
-          const isErr = fieldError?.field === `hotkeys.${a.key}`;
+          const isErr = fieldError?.field === `hotkeys.${a.action}`;
           return (
             <Field
               key={a.action}
@@ -108,7 +98,7 @@ export function HotkeysPage() {
                 onChange={(accel) => {
                   update(
                     (d) => {
-                      d.hotkeys[a.key] = accel;
+                      d.hotkeys[a.action] = accel;
                     },
                     { immediate: true },
                   );
