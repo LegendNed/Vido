@@ -226,8 +226,8 @@ pub fn save_window_placement(app: &AppHandle) {
 
 /// Closing to the tray frees the window's webview (~240 MB of WebView2 processes,
 /// which exit once no window uses them); `show_main` rebuilds it on demand. The
-/// delay lets the page finish a pending settings save, and a window shown again
-/// in the meantime is kept.
+/// delay lets the page finish the settings save it starts when hidden, and a
+/// window shown again in the meantime is kept.
 fn unload_later(w: &WebviewWindow) {
     let w = w.clone();
     std::thread::spawn(move || {

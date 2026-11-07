@@ -36,7 +36,7 @@ export interface DeviceRow {
   checked: boolean;
 }
 
-export function findTrack(
+function findTrack(
   audio: AudioSettings,
   direction: DeviceKind,
   deviceId: string | null,
@@ -103,7 +103,7 @@ export function deviceRows(
 }
 
 /** Track title for a newly ticked device: the device name, shortened to the name limit. */
-export function trackNameFor(row: Pick<DeviceRow, "direction" | "deviceId" | "label">): string {
+function trackNameFor(row: Pick<DeviceRow, "direction" | "deviceId" | "label">): string {
   if (row.deviceId === null) return row.direction === "output" ? "Desktop audio" : "Microphone";
   const chars = Array.from(row.label.trim() || fallbackName(row.direction));
   return chars.length > NAME_MAX ? `${chars.slice(0, NAME_MAX - 1).join("")}…` : chars.join("");

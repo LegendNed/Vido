@@ -53,7 +53,7 @@ export type ShrinkOutcome =
   | { kind: "cancelled" };
 
 /** Shrinks one clip in place (throws when the export fails). */
-export async function shrinkClip(
+async function shrinkClip(
   clip: ClipInfo,
   defaults: ExportDefaults,
   level: ShrinkLevel,

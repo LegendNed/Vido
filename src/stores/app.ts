@@ -47,6 +47,8 @@ interface AppStore {
   /** Optimistically applies a change; persisted (validated by Rust) after a short debounce. */
   update: (mutate: (draft: Settings) => void, opts?: { immediate?: boolean }) => void;
   flush: () => Promise<boolean>;
+  /** Saves a change still waiting for its debounce now (the window is going away). */
+  flushPending: () => void;
   notify: (severity: Severity, title: string, hint?: string, actions?: NoticeAction[]) => void;
   dismiss: (id: number) => void;
   loadCaps: (refresh?: boolean) => Promise<void>;
@@ -114,6 +116,13 @@ export const useApp = create<AppStore>((set, get) => ({
       },
       opts?.immediate ? 0 : 350,
     );
+  },
+
+  flushPending: () => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    void get().flush();
   },
 
   flush: async () => {
