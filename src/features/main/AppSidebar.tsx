@@ -11,6 +11,7 @@ import { useEvent } from "../../lib/tauri/events";
 import { cn } from "../../lib/utils";
 import { useApp } from "../../stores/app";
 import { SETTINGS_CATEGORIES, type SettingsGroupId } from "../settings/groups";
+import { bufferLabel, bufferTone } from "../buffer/bufferStatus";
 import { LIBRARY_PAGES, type PageId } from "./pages";
 
 function Item({
@@ -110,18 +111,10 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
   const recentDrops = useRecentDrops(status?.droppedFrames ?? 0, bufferSeconds);
   if (!status) return null;
   const activity = game ? `Playing ${game}` : idle;
-  const waitingForGame = onlyInGames;
   const live = status.state === "buffering";
   const memory = status.state !== "stopped" && status.sizeBytes > 0;
-  const label = status.recording
-    ? "Recording"
-    : live
-      ? "Buffering"
-      : status.state === "stopped"
-        ? waitingForGame
-          ? "Waiting for a game"
-          : "Buffer off"
-        : status.state.charAt(0).toUpperCase() + status.state.slice(1);
+  const label = bufferLabel(status, onlyInGames);
+  const tone = bufferTone(status);
   // Counting numbers in fixed-width digits and slots, so the line doesn't shift.
   const counter = status.recording
     ? formatTime(status.recording.elapsedSeconds, 0)
@@ -147,9 +140,9 @@ function BufferStatus({ collapsed }: { collapsed: boolean }) {
       className={cn(
         "size-2 shrink-0 rounded-full",
         !collapsed && "mt-1.5",
-        live || status.recording
+        tone === "live"
           ? "bg-rec shadow-[0_0_0_3px] shadow-rec/20"
-          : status.state === "stopped"
+          : tone === "off"
             ? "bg-muted-foreground/50"
             : "bg-warning",
       )}

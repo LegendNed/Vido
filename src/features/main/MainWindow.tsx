@@ -2,7 +2,6 @@ import { PanelLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Notices } from "../../components/Notices";
-import { StatusBar } from "../../components/StatusBar";
 import { Banner, Spinner } from "../../components/controls";
 import { Button as UiButton } from "../../components/ui/button";
 import { Separator } from "../../components/ui/misc";
@@ -19,6 +18,7 @@ import { FirstRun } from "../settings/FirstRun";
 import { SETTINGS_GROUPS, type SettingsGroupId, type SettingsTarget } from "../settings/groups";
 import { SettingsPage } from "../settings/SettingsPage";
 import { StoragePage } from "../storage/StoragePage";
+import { StatusBar } from "../buffer/StatusBar";
 import { AppSidebar } from "./AppSidebar";
 import { pageTitle, resolve, type Destination, type PageId } from "./pages";
 import { UpdateDialog } from "../update/UpdateDialog";

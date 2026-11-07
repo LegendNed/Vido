@@ -6,20 +6,12 @@ import { Badge, Button, Field, Keys, Section, Segmented, Toggle } from "../../co
 import { formatBytes, formatTime } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { useEvent } from "../../lib/tauri/events";
-import { errorMessage, type BufferStatus, type ClipInfo } from "../../lib/tauri/types";
+import type { ClipInfo } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
 import { directionOf, setDeviceChecked } from "../audio/devices";
 import LENGTHS from "../../../config/clip-lengths.json";
 import type { Destination } from "../main/pages";
-
-const STATE_TEXT: Record<BufferStatus["state"], string> = {
-  stopped: "Off",
-  starting: "Starting…",
-  buffering: "Buffering",
-  paused: "Paused",
-  waiting: "Waiting for the capture source",
-  error: "Error",
-};
+import { bufferLabel, bufferTone, isStopped, useBufferActions } from "../buffer/bufferStatus";
 
 function lengthLabel(s: number): string {
   return s < 60 || s % 60 !== 0 ? `${s} s` : `${s / 60} min`;
@@ -40,9 +32,8 @@ export function OverviewPage({
   const status = useApp((s) => s.status);
   const settings = useApp((s) => s.settings);
   const update = useApp((s) => s.update);
-  const notify = useApp((s) => s.notify);
   const [clips, setClips] = useState<ClipInfo[]>([]);
-  const [busy, setBusy] = useState(false);
+  const act = useBufferActions();
 
   const loadClips = useCallback(() => {
     commands.listClips().then(
@@ -58,20 +49,9 @@ export function OverviewPage({
 
   if (!settings) return null;
 
-  const run = async (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      notify("error", "Action failed", errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const state = status?.state ?? "stopped";
-  const running = state !== "stopped" && state !== "error";
-  const live = state === "buffering";
+  const running = !!status && !isStopped(status);
+  const tone = status ? bufferTone(status) : "off";
+  const live = tone === "live";
   const length = settings.capture.bufferSeconds;
   const lengths = LENGTHS.includes(length) ? LENGTHS : [...LENGTHS, length].sort((a, b) => a - b);
   const inputs = settings.audio.tracks.filter((t) => directionOf(t) === "input");
@@ -87,15 +67,17 @@ export function OverviewPage({
 
       <section className={`card overview-status${live ? " live" : ""}`}>
         <div className="overview-state">
-          <span className={`dot ${live ? "live" : running ? "warn" : ""}`} />
+          <span className={`dot ${tone === "off" ? "" : tone}`} />
           <div>
             <div className="overview-title">
-              {status?.recording
-                ? `Recording · ${formatTime(status.recording.elapsedSeconds, 0)}`
-                : STATE_TEXT[state]}
+              {!status
+                ? "Buffer off"
+                : status.recording
+                  ? `Recording · ${formatTime(status.recording.elapsedSeconds, 0)}`
+                  : bufferLabel(status, settings.capture.bufferOnlyInGames)}
             </div>
             <div className="muted small">
-              {running && status
+              {running
                 ? [
                     `${Math.floor(status.bufferedSeconds)} of ${status.targetSeconds} s kept`,
                     status.source,
@@ -112,24 +94,19 @@ export function OverviewPage({
         </div>
         <div className="row">
           {running ? (
-            <Button icon="bufferStop" disabled={busy} onClick={() => void run(commands.stopBuffer)}>
+            <Button icon="bufferStop" disabled={act.busy} onClick={act.stop}>
               Stop
             </Button>
           ) : (
-            <Button icon="record" disabled={busy} onClick={() => void run(commands.startBuffer)}>
+            <Button icon="record" disabled={act.busy} onClick={act.start}>
               Start buffer
             </Button>
           )}
           <Button
             variant="primary"
             icon="save"
-            disabled={busy || !status || status.bufferedSeconds <= 0}
-            onClick={() =>
-              void run(async () => {
-                const clip = await commands.saveClip();
-                notify("info", `Clip saved (${formatTime(Math.round(clip.durationSec), 0)})`);
-              })
-            }
+            disabled={act.busy || !status?.canSave}
+            onClick={act.save}
           >
             Save clip
           </Button>

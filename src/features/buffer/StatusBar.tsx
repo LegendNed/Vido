@@ -1,20 +1,8 @@
-import { useState } from "react";
-
-import { formatTime } from "../lib/format";
-import { commands } from "../lib/tauri/commands";
-import { errorMessage, type BufferStatus } from "../lib/tauri/types";
-import { cn } from "../lib/utils";
-import { useApp } from "../stores/app";
-import { Button } from "./controls";
-
-const LABELS: Record<BufferStatus["state"], string> = {
-  stopped: "Stopped",
-  starting: "Starting",
-  buffering: "Buffering",
-  paused: "Paused",
-  waiting: "Waiting for source",
-  error: "Error",
-};
+import { Button } from "../../components/controls";
+import { formatTime } from "../../lib/format";
+import { cn } from "../../lib/utils";
+import { useApp } from "../../stores/app";
+import { bufferLabel, bufferTone, isStopped, useBufferActions } from "./bufferStatus";
 
 /**
  * Right side of the page header: buffer state and its buttons, then Save clip.
@@ -22,29 +10,16 @@ const LABELS: Record<BufferStatus["state"], string> = {
  */
 export function StatusBar() {
   const status = useApp((s) => s.status);
-  const notify = useApp((s) => s.notify);
   const sidebar = useApp((s) => s.settings?.general.sidebar ?? "full");
   const pendingUpdate = useApp((s) => s.pendingUpdate);
   const onlyInGames = useApp((s) => s.settings?.capture.bufferOnlyInGames ?? false);
   const setUpdateOpen = useApp((s) => s.setUpdateOpen);
-  const [busy, setBusy] = useState(false);
+  const act = useBufferActions();
+  const busy = act.busy;
   if (!status) return null;
 
-  const run = async (fn: () => Promise<unknown>, okMessage?: string) => {
-    setBusy(true);
-    try {
-      await fn();
-      if (okMessage) notify("info", okMessage);
-    } catch (e) {
-      notify("error", "Action failed", errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const live = status.state === "buffering";
-  const canSave =
-    status.state === "buffering" || status.state === "paused" || status.bufferedSeconds > 0;
+  const tone = bufferTone(status);
   return (
     <div className="ml-auto flex min-w-0 items-center gap-1.5">
       {pendingUpdate && (
@@ -64,18 +39,12 @@ export function StatusBar() {
           <span
             className={cn(
               "size-2 rounded-full",
-              live || status.recording
-                ? "bg-rec"
-                : status.state === "stopped"
-                  ? "bg-muted-foreground/50"
-                  : "bg-warning",
+              tone === "live" ? "bg-rec" : tone === "off" ? "bg-muted-foreground/50" : "bg-warning",
             )}
           />
           {status.recording
             ? `REC ${formatTime(status.recording.elapsedSeconds, 0)}`
-            : status.state === "stopped" && onlyInGames
-              ? "Waiting for a game"
-              : LABELS[status.state]}
+            : bufferLabel(status, onlyInGames)}
           {!status.recording && live && (
             <span className="font-normal text-muted-foreground">
               {Math.floor(status.bufferedSeconds)} s
@@ -83,8 +52,8 @@ export function StatusBar() {
           )}
         </span>
       )}
-      {status.state === "stopped" || status.state === "error" ? (
-        <Button small icon="record" disabled={busy} onClick={() => void run(commands.startBuffer)}>
+      {isStopped(status) ? (
+        <Button small icon="record" disabled={busy} onClick={act.start}>
           Start buffer
         </Button>
       ) : (
@@ -95,9 +64,7 @@ export function StatusBar() {
             variant="ghost"
             disabled={busy || status.state === "starting"}
             title={status.state === "paused" ? "Resume buffer" : "Pause buffer"}
-            onClick={() =>
-              void run(status.state === "paused" ? commands.resumeBuffer : commands.pauseBuffer)
-            }
+            onClick={status.state === "paused" ? act.resume : act.pause}
           />
           <Button
             small
@@ -105,7 +72,7 @@ export function StatusBar() {
             variant="ghost"
             disabled={busy}
             title="Stop buffer"
-            onClick={() => void run(commands.stopBuffer)}
+            onClick={act.stop}
           />
           <Button
             small
@@ -113,7 +80,7 @@ export function StatusBar() {
             variant="ghost"
             disabled={busy || !live}
             title={status.recording ? "Stop recording" : "Start manual recording"}
-            onClick={() => void run(commands.toggleRecording)}
+            onClick={act.toggleRecording}
           >
             {status.recording ? "Stop" : "Rec"}
           </Button>
@@ -123,14 +90,9 @@ export function StatusBar() {
         small
         variant="primary"
         icon="save"
-        disabled={busy || !canSave}
+        disabled={busy || !status.canSave}
         title="Save everything in the buffer"
-        onClick={() =>
-          void run(async () => {
-            const clip = await commands.saveClip();
-            notify("info", `Clip saved (${formatTime(Math.round(clip.durationSec), 0)})`);
-          })
-        }
+        onClick={act.save}
       >
         Save clip
       </Button>

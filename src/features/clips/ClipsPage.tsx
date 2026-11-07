@@ -62,7 +62,7 @@ export function ClipsPage({ open }: { open?: string | null }) {
   const notify = useApp((s) => s.notify);
   // Only what the page needs from the buffer status: the full status changes
   // several times a second, which would re-render every card.
-  const canSave = useApp((s) => s.status?.state === "buffering" || s.status?.state === "paused");
+  const canSave = useApp((s) => s.status?.canSave ?? false);
   const info = useApp((s) => s.info);
   const saveKey = useApp((s) => s.settings?.hotkeys.saveClip);
   const openEditor = useApp((s) => s.openEditor);

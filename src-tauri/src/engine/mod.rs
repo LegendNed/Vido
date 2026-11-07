@@ -114,6 +114,8 @@ pub struct BufferStatus {
     pub target_seconds: u32,
     #[ts(type = "number")]
     pub size_bytes: u64,
+    /// Something is buffered that "Save clip" can save.
+    pub can_save: bool,
     /// Where the buffer is kept (`memory` or `disk`, never `auto`).
     pub storage: BufferStorage,
     #[ts(optional)]
@@ -960,6 +962,7 @@ impl Engine {
                 .min(f64::from(st.settings.capture.buffer_seconds)),
             target_seconds: st.settings.capture.buffer_seconds,
             size_bytes: stats.bytes,
+            can_save: self.inner.buffer.epoch().is_some() && stats.duration_us > 0,
             storage: BufferStorage::Memory,
             source: None,
             capture_api: None,

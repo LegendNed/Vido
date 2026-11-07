@@ -7,6 +7,10 @@ import type { RecordingStatus } from "./RecordingStatus";
 
 export type BufferStatus = { state: BufferState, bufferedSeconds: number, targetSeconds: number, sizeBytes: number, 
 /**
+ * Something is buffered that "Save clip" can save.
+ */
+canSave: boolean, 
+/**
  * Where the buffer is kept (`memory` or `disk`, never `auto`).
  */
 storage: BufferStorage, source?: string, captureApi?: string, encoder?: string, 
