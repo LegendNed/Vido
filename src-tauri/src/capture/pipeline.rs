@@ -12,7 +12,6 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use bytes::Bytes;
 use crossbeam_channel::{bounded, Receiver};
 use parking_lot::Mutex;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
@@ -471,29 +470,10 @@ fn run(
 
     let pacer = Pacer::new();
     let tb = r.encoder.time_base();
-    let us = av::q(1, 1_000_000);
     let frame_hns = HNS_PER_SEC as f64 * f64::from(r.fps.den) / f64::from(r.fps.num);
     let frame_ticks_in_tb = av::rescale(1, av::q(r.fps.den, r.fps.num), tb).max(1);
     let mut push = |p: &Packet| -> AppResult<()> {
-        let dur = if p.duration() > 0 {
-            p.duration()
-        } else {
-            frame_ticks_in_tb
-        };
-        buffer.push(NewPacket {
-            stream,
-            pts: p.pts(),
-            dts: if p.dts() == av::NOPTS {
-                p.pts()
-            } else {
-                p.dts()
-            },
-            duration: dur,
-            key: p.is_key(),
-            ts_us: av::rescale(p.pts(), tb, us),
-            dur_us: av::rescale(dur, tb, us),
-            data: Bytes::copy_from_slice(p.data()),
-        });
+        buffer.push(NewPacket::encoded(stream, tb, p, frame_ticks_in_tb));
         Ok(())
     };
 

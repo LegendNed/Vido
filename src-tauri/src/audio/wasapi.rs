@@ -30,7 +30,7 @@ use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL, STGM_READ};
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
 
-use super::{AudioDeviceInfo, DeviceKind, SourceState};
+use super::{AudioDeviceInfo, DeviceKind, SourceState, CHANNELS};
 use crate::error::{AppError, AppResult, ErrorCode};
 
 /// A block of captured audio.
@@ -270,10 +270,10 @@ fn capture_session(
         let client: IAudioClient = device
             .Activate(CLSCTX_ALL, None)
             .map_err(|e| AppError::new(ErrorCode::Audio, format!("activate: {}", e.message())))?;
-        let block_align = 2 * 4;
+        let block_align = CHANNELS as u32 * 4;
         let wfx = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_IEEE_FLOAT as u16,
-            nChannels: 2,
+            nChannels: CHANNELS as u16,
             nSamplesPerSec: cfg.sample_rate,
             nAvgBytesPerSec: cfg.sample_rate * block_align,
             nBlockAlign: block_align as u16,
@@ -335,7 +335,7 @@ unsafe fn drain(capture: &IAudioCaptureClient, tx: &Sender<AudioChunk>) -> AppRe
             .map_err(|e| {
                 AppError::new(ErrorCode::Audio, format!("device lost: {}", e.message()))
             })?;
-        let n = frames as usize * 2;
+        let n = frames as usize * CHANNELS;
         let samples = if flags & (AUDCLNT_BUFFERFLAGS_SILENT.0 as u32) != 0 || data.is_null() {
             vec![0.0f32; n]
         } else {

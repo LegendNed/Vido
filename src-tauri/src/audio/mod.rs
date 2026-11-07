@@ -10,6 +10,9 @@ use ts_rs::TS;
 
 pub use crate::settings::DeviceKind;
 
+/// Every captured source and every recorded track is interleaved stereo.
+pub const CHANNELS: usize = 2;
+
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

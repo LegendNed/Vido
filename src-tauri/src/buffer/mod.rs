@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use bytes::Bytes;
 use parking_lot::{Condvar, Mutex};
 
-use crate::av::{sys::AVRational, CodecParams};
+use crate::av::{self, sys::AVRational, CodecParams};
 use crate::error::{AppError, AppResult, ErrorCode};
 
 /// Target segment length. Segments only split at video keyframes.
@@ -72,6 +72,33 @@ pub struct NewPacket {
     /// Duration in microseconds.
     pub dur_us: i64,
     pub data: Bytes,
+}
+
+impl NewPacket {
+    /// Encoder output `p` (time base `tb`) for `stream`; `fallback_duration`
+    /// stands in when the encoder left the duration unset.
+    pub fn encoded(stream: u8, tb: AVRational, p: &av::Packet, fallback_duration: i64) -> Self {
+        let us = av::q(1, 1_000_000);
+        let duration = if p.duration() > 0 {
+            p.duration()
+        } else {
+            fallback_duration
+        };
+        Self {
+            stream,
+            pts: p.pts(),
+            dts: if p.dts() == av::NOPTS {
+                p.pts()
+            } else {
+                p.dts()
+            },
+            duration,
+            key: p.is_key(),
+            ts_us: av::rescale(p.pts(), tb, us),
+            dur_us: av::rescale(duration, tb, us),
+            data: Bytes::copy_from_slice(p.data()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

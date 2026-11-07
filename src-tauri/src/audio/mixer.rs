@@ -7,8 +7,7 @@
 
 use std::collections::VecDeque;
 
-/// Stereo interleaved.
-pub const CHANNELS: usize = 2;
+pub use super::CHANNELS;
 
 pub struct SourceTimeline {
     /// Sample index of the first frame in `buf`.

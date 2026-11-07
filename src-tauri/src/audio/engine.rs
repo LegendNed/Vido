@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use bytes::Bytes;
 use crossbeam_channel::{bounded, Receiver, Sender};
 use parking_lot::Mutex;
 
@@ -13,7 +12,7 @@ use super::denoise::{Denoiser, DENOISE_DELAY};
 use super::mixer::{mix_into, process, SourceTimeline, TrackParams, CHANNELS};
 use super::wasapi::{run_source, AudioChunk, DeviceEvent, SourceConfig, SourceShared};
 use super::{AudioTrackStatus, DeviceKind, SourceState, TrackLevel};
-use crate::av::{self, sys::AVRational, CodecParams, Packet};
+use crate::av::{sys::AVRational, CodecParams};
 use crate::buffer::clock::{hns_to_samples, SessionClock};
 use crate::buffer::{NewPacket, ReplayBuffer};
 use crate::encode::audio::AudioEncoder;
@@ -115,7 +114,13 @@ impl AudioEngine {
         let mut streams = Vec::new();
         let mut mix_enc = None;
         if cfg.mixed {
-            let e = AudioEncoder::open(cfg.codec, cfg.sample_rate, 2, cfg.bitrate_kbps, true)?;
+            let e = AudioEncoder::open(
+                cfg.codec,
+                cfg.sample_rate,
+                CHANNELS as u32,
+                cfg.bitrate_kbps,
+                true,
+            )?;
             streams.push(AudioStream {
                 title: if cfg.tracks.len() > 1 {
                     crate::settings::MIX_TRACK_TITLE.into()
@@ -130,7 +135,13 @@ impl AudioEngine {
         let mut track_encs = Vec::new();
         if cfg.separate && !(cfg.mixed && cfg.tracks.len() == 1) {
             for t in &cfg.tracks {
-                let e = AudioEncoder::open(cfg.codec, cfg.sample_rate, 2, cfg.bitrate_kbps, true)?;
+                let e = AudioEncoder::open(
+                    cfg.codec,
+                    cfg.sample_rate,
+                    CHANNELS as u32,
+                    cfg.bitrate_kbps,
+                    true,
+                )?;
                 streams.push(AudioStream {
                     title: t.name.clone(),
                     params: Arc::new(e.params()?),
@@ -327,20 +338,6 @@ struct MixerCtx {
     levels: Arc<Mutex<Vec<TrackLevel>>>,
 }
 
-fn push_packet(buffer: &ReplayBuffer, stream: u8, tb: AVRational, p: &Packet) {
-    let us = av::q(1, 1_000_000);
-    buffer.push(NewPacket {
-        stream,
-        pts: p.pts(),
-        dts: p.pts(),
-        duration: p.duration(),
-        key: true,
-        ts_us: av::rescale(p.pts(), tb, us),
-        dur_us: av::rescale(p.duration(), tb, us),
-        data: Bytes::copy_from_slice(p.data()),
-    });
-}
-
 fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResult<()> {
     let n = c.receivers.len();
     let mut timelines: Vec<SourceTimeline> = (0..n).map(|_| SourceTimeline::new(c.rate)).collect();
@@ -350,7 +347,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
         .as_ref()
         .map(AudioEncoder::frame_size)
         .or_else(|| c.track_encs.first().map(AudioEncoder::frame_size))
-        .unwrap_or(1024);
+        .unwrap_or(crate::encode::audio::DEFAULT_FRAME_SIZE);
     let mut bufs: Vec<Vec<f32>> = (0..n).map(|_| vec![0.0; fs * CHANNELS]).collect();
     let mut mix = vec![0.0f32; fs * CHANNELS];
     let latency = i64::from(c.rate) * MIX_LATENCY_MS / 1000;
@@ -428,7 +425,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
                 let buffer = &c.buffer;
                 let s = stream;
                 enc.encode_interleaved(next_pos, &mix, &mut |p| {
-                    push_packet(buffer, s, tb, p);
+                    buffer.push(NewPacket::encoded(s, tb, p, 0));
                     Ok(())
                 })?;
                 stream += 1;
@@ -438,7 +435,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
                 let buffer = &c.buffer;
                 let s = stream + i as u8;
                 enc.encode_interleaved(next_pos, &bufs[i], &mut |p| {
-                    push_packet(buffer, s, tb, p);
+                    buffer.push(NewPacket::encoded(s, tb, p, 0));
                     Ok(())
                 })?;
             }
@@ -453,7 +450,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
         let s = stream;
         let buffer = &c.buffer;
         enc.flush(&mut |p| {
-            push_packet(buffer, s, tb, p);
+            buffer.push(NewPacket::encoded(s, tb, p, 0));
             Ok(())
         })?;
         stream += 1;
@@ -463,7 +460,7 @@ fn mixer_loop(mut c: MixerCtx, stop: &AtomicBool, go: &Receiver<()>) -> AppResul
         let s = stream + i as u8;
         let buffer = &c.buffer;
         enc.flush(&mut |p| {
-            push_packet(buffer, s, tb, p);
+            buffer.push(NewPacket::encoded(s, tb, p, 0));
             Ok(())
         })?;
     }

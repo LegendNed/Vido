@@ -15,6 +15,9 @@ enum SampleLayout {
     PackedS16,
 }
 
+/// Samples per frame for encoders that take any size (AAC's own size).
+pub const DEFAULT_FRAME_SIZE: usize = 1024;
+
 pub struct AudioEncoder {
     ctx: CodecCtx,
     frame: Frame,
@@ -82,7 +85,7 @@ impl AudioEncoder {
             )?;
         }
         let frame_size = match ctx.frame_size() {
-            0 => 1024,
+            0 => DEFAULT_FRAME_SIZE,
             n => n,
         };
         let mut frame = Frame::new();
