@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button, Progress } from "../../components/controls";
+import { formatBytes } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
 import { errorMessage, type ExportProgress, type SaveEditMode } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
@@ -86,7 +87,11 @@ export function SaveActions({
         notify(
           "info",
           `Saved ${fileName(out)}`,
-          o.result.videoCopied ? "Saved without re-encoding." : undefined,
+          o.result.videoCopied
+            ? "Saved without re-encoding."
+            : o.result.overTarget
+              ? `${formatBytes(o.result.sizeBytes)}: over the target size even after retrying.`
+              : undefined,
           savedActions(out),
         );
       }
