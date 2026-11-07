@@ -237,7 +237,7 @@ fn run_job(job: Job, caps: &CapabilityCache, sink: &EventSink) {
                         if let Err(e) = edit::replace_original(
                             &plan.input,
                             &plan.output,
-                            &crate::util::move_to_recycle_bin,
+                            &crate::win::recycle_file,
                             edit::RETRY_DELAY,
                         ) {
                             tracing::error!("export {id}: override failed: {}", e.message);

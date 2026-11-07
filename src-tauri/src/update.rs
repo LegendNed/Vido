@@ -171,7 +171,7 @@ pub fn check_now(app: &AppHandle) {
         });
 }
 
-fn staging_dir(app: &AppHandle) -> PathBuf {
+fn update_dir(app: &AppHandle) -> PathBuf {
     let state = app.state::<AppState>();
     state.paths.update_dir(&state.settings.get())
 }
@@ -183,7 +183,7 @@ async fn stage(app: &AppHandle, update: &Update) -> AppResult<()> {
     }
     let result = async {
         let bytes = download(app, update).await?;
-        let dir = staging_dir(app);
+        let dir = update_dir(app);
         std::fs::create_dir_all(&dir)?;
         std::fs::write(dir.join("package.bin"), &bytes)?;
         std::fs::write(
@@ -255,7 +255,7 @@ pub async fn install(app: &AppHandle) -> AppResult<()> {
 
 /// The downloaded package of `update`, if it was staged and still verifies.
 fn staged_package(app: &AppHandle, update: &Update) -> Option<Vec<u8>> {
-    let dir = staging_dir(app);
+    let dir = update_dir(app);
     let raw: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("update.json")).ok()?).ok()?;
     if raw.get("version")?.as_str()? != update.raw_json.get("version")?.as_str()? {
@@ -272,7 +272,7 @@ fn staged_package(app: &AppHandle, update: &Update) -> Option<Vec<u8>> {
 /// through the plugin's `install`, which checks it too).
 fn apply(app: &AppHandle, update: &Update, bytes: &[u8]) -> AppResult<()> {
     update.verify(bytes).map_err(update_error)?;
-    let _ = std::fs::remove_dir_all(staging_dir(app));
+    let _ = std::fs::remove_dir_all(update_dir(app));
     let state = app.state::<AppState>();
     tracing::info!("installing update {}", update.version);
     // The restarted copy reads this to open its window and say the update worked.
@@ -300,7 +300,7 @@ pub fn install_staged(app: &AppHandle) {
     if !state.settings.get().general.auto_update {
         return;
     }
-    let dir = staging_dir(app);
+    let dir = update_dir(app);
     let Some(raw) = std::fs::read(dir.join("update.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())

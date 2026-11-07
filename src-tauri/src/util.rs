@@ -129,13 +129,6 @@ pub fn unique_path(dir: &Path, stem: &str, ext: &str) -> PathBuf {
     dir.join(format!("{stem}-{}.{ext}", uuid::Uuid::new_v4().simple()))
 }
 
-/// Moves a file to the Recycle Bin (a recoverable delete).
-pub fn move_to_recycle_bin(path: &Path) -> std::io::Result<()> {
-    {
-        crate::win::recycle_file(path)
-    }
-}
-
 pub const MEDIA_EXTENSIONS: [&str; 4] = ["mp4", "mkv", "webm", "mov"];
 
 /// Whether `path` itself is a link (an NTFS junction, symbolic link or mount
@@ -146,11 +139,9 @@ pub fn is_link(path: &Path) -> bool {
     let Ok(m) = std::fs::symlink_metadata(path) else {
         return false;
     };
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-    }
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+    m.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
 }
 
 pub fn is_media_file(p: &Path) -> bool {

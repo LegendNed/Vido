@@ -26,22 +26,26 @@ unsafe impl Sync for Wake {}
 
 static WAKE: OnceLock<Wake> = OnceLock::new();
 
-fn wake_event() -> HANDLE {
-    WAKE.get_or_init(|| {
-        // SAFETY: an unnamed auto-reset event, kept for the process lifetime.
-        Wake(unsafe { CreateEventW(None, false, false, None) }.unwrap_or_default())
-    })
-    .0
+/// The watcher's wake-up event (made by [`start`]).
+fn wake_event() -> Option<HANDLE> {
+    WAKE.get().map(|w| w.0)
 }
 
 /// Tells the watcher to follow a new clips folder.
 pub fn folder_changed() {
     // SAFETY: the event lives for the whole process.
-    let _ = unsafe { SetEvent(wake_event()) };
+    if let Some(e) = wake_event() {
+        let _ = unsafe { SetEvent(e) };
+    }
 }
 
 /// Starts the watcher thread (it restarts itself after a panic).
 pub fn start(app: &AppHandle) -> std::io::Result<()> {
+    if WAKE.get().is_none() {
+        // SAFETY: an unnamed auto-reset event, kept for the process lifetime.
+        let e = unsafe { CreateEventW(None, false, false, None) }.map_err(std::io::Error::other)?;
+        let _ = WAKE.set(Wake(e));
+    }
     let app = app.clone();
     std::thread::Builder::new()
         .name("vido-clip-watch".into())
@@ -56,7 +60,7 @@ fn watch(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let wake = wake_event();
+    let wake = wake_event().expect("start made the wake-up event");
     loop {
         let dir = state.output_dir();
         // SAFETY: plain Win32 call with an owned string.

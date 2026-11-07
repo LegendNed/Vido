@@ -16,7 +16,7 @@ use crossbeam_channel::Sender;
 use parking_lot::Mutex;
 use windows::core::{implement, PCWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, PROPERTYKEY, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, PROPERTYKEY};
 use windows::Win32::Media::Audio::{
     eCapture, eConsole, eRender, EDataFlow, ERole, IAudioCaptureClient, IAudioClient, IMMDevice,
     IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl, MMDeviceEnumerator,
@@ -206,7 +206,14 @@ impl SourceShared {
 /// Runs a capture source until `shared.stop` is set.
 pub fn run_source(cfg: SourceConfig, shared: Arc<SourceShared>, tx: Sender<AudioChunk>) {
     crate::win::enter_mta();
-    let event = unsafe { CreateEventW(None, false, false, None) }.unwrap_or_default();
+    let event = match unsafe { CreateEventW(None, false, false, None) } {
+        Ok(e) => e,
+        Err(e) => {
+            tracing::error!("audio source ({:?}): no wake-up event ({e})", cfg.kind);
+            *shared.state.lock() = SourceState::Lost;
+            return;
+        }
+    };
     let mut logged_failure = false;
     while !shared.stop.load(Ordering::SeqCst) {
         shared.reopen.store(false, Ordering::SeqCst);
@@ -236,10 +243,8 @@ pub fn run_source(cfg: SourceConfig, shared: Arc<SourceShared>, tx: Sender<Audio
         logged_failure = false;
     }
     *shared.state.lock() = SourceState::Stopped;
-    if !event.is_invalid() {
-        unsafe {
-            let _ = CloseHandle(event);
-        }
+    unsafe {
+        let _ = CloseHandle(event);
     }
 }
 
@@ -290,9 +295,9 @@ fn capture_session(
         client
             .Initialize(AUDCLNT_SHAREMODE_SHARED, flags, 1_000_000, 0, &wfx, None)
             .map_err(|e| AppError::new(ErrorCode::Audio, format!("initialize: {}", e.message())))?;
-        if !event.is_invalid() {
-            let _ = client.SetEventHandle(event);
-        }
+        client.SetEventHandle(event).map_err(|e| {
+            AppError::new(ErrorCode::Audio, format!("event handle: {}", e.message()))
+        })?;
         let capture: IAudioCaptureClient = client.GetService()?;
         client.Start()?;
         *shared.state.lock() = SourceState::Active;
@@ -307,7 +312,7 @@ fn capture_session(
                 break Ok(());
             }
             // Loopback may not signal while silent, so wake up regularly.
-            let _ = WaitForSingleObject(event, 20) == WAIT_OBJECT_0;
+            let _ = WaitForSingleObject(event, 20);
             match drain(&capture, tx) {
                 Ok(()) => {}
                 Err(e) => break Err(e),

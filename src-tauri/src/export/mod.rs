@@ -651,7 +651,7 @@ pub fn plan(req: &ExportRequest, info: &MediaInfo, keyframes: &[f64]) -> AppResu
         }
         audio.push(AudioOut::Encode {
             inputs,
-            title: "Mix".into(),
+            title: crate::settings::MIX_TRACK_TITLE.into(),
         });
     }
     if !mix || req.keep_mixed_tracks {

@@ -123,11 +123,9 @@ fn replace_previous(state: &AppState, new: &Path) {
         (None, None) => Some(prev.path),
     };
     if let Some(old) = old {
-        if state.favorites.contains(&old) {
-            state.favorites.moved(&old, new);
-        }
+        state.favorites.moved(&old, new);
         state.clips.invalidate(&old);
-        if let Err(e) = crate::util::move_to_recycle_bin(&old) {
+        if let Err(e) = crate::win::recycle_file(&old) {
             tracing::warn!(
                 "could not recycle {} after extending it: {e}",
                 old.display()
@@ -283,7 +281,7 @@ fn reencode_saved(app: &AppHandle, state: &AppState, staged: &Path, duration_sec
                 // An extended clip replaced this one meanwhile.
                 Ok(r) if superseded => {
                     let _ = std::fs::remove_file(&staged2);
-                    let _ = crate::util::move_to_recycle_bin(Path::new(&r.output_path));
+                    let _ = crate::win::recycle_file(Path::new(&r.output_path));
                 }
                 Err(_) if superseded => {
                     let _ = std::fs::remove_file(&staged2);
