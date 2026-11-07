@@ -80,10 +80,10 @@ export const commands = {
   cancelExport: (jobId: string) => invoke<boolean>("cancel_export", { jobId }),
   /**
    * Editor Save (`new`: `<name>_edit.<ext>`) or Save & override (`override`: replaces
-   * the clip, the original goes to the Recycle Bin). Returns the export job id.
+   * the clip, the original goes to the Recycle Bin), as export job `jobId`.
    */
-  saveEdit: (request: ExportRequest, mode: SaveEditMode) =>
-    invoke<string>("save_edit", { request, mode }),
+  saveEdit: (request: ExportRequest, mode: SaveEditMode, jobId: string) =>
+    invoke<null>("save_edit", { request, mode, jobId }),
 
   // Windows & dialogs
   pickFolder: (initial?: string) => invoke<string | null>("pick_folder", { initial }),

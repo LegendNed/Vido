@@ -3,16 +3,10 @@
 
 import { formatBytes } from "../../lib/format";
 import { commands } from "../../lib/tauri/commands";
-import { on } from "../../lib/tauri/events";
-import {
-  errorMessage,
-  type AppError,
-  type ClipInfo,
-  type ExportDefaults,
-  type ExportResult,
-} from "../../lib/tauri/types";
+import { errorMessage, type ClipInfo, type ExportDefaults } from "../../lib/tauri/types";
 import { buildRequest, initialState } from "../editor/model";
 import { PRESETS } from "../export/presets";
+import { newJobId, runExport } from "../export/runExport";
 
 export type ShrinkLevel = "small" | "compatible";
 
@@ -48,50 +42,6 @@ function encoding(defaults: ExportDefaults, level: ShrinkLevel): ExportDefaults 
   return level === "small" ? base : { ...base, videoCodec: "h264", quality: 26 };
 }
 
-/** Runs one export job to its end; `onProgress` gets 0–100. */
-async function runJob(
-  start: () => Promise<string>,
-  onProgress: (pct: number) => void,
-  onJob: (id: string) => void,
-): Promise<{ ok: true; r: ExportResult } | { ok: false; e: AppError }> {
-  // Events can arrive before `start` returns the job id.
-  const done = new Map<string, { ok: true; r: ExportResult } | { ok: false; e: AppError }>();
-  let id: string | null = null;
-  let settle: ((o: { ok: true; r: ExportResult } | { ok: false; e: AppError }) => void) | null =
-    null;
-  const finished = (
-    jobId: string,
-    o: { ok: true; r: ExportResult } | { ok: false; e: AppError },
-  ) => {
-    if (jobId === id && settle) settle(o);
-    else done.set(jobId, o);
-  };
-  const offs = await Promise.all([
-    on("export-progress", (p) => {
-      if (p.jobId === id) onProgress(p.percent);
-    }),
-    on("export-completed", (r) => {
-      finished(r.jobId, { ok: true, r });
-    }),
-    on("export-failed", (f) => {
-      finished(f.jobId, { ok: false, e: f.error });
-    }),
-  ]);
-  try {
-    id = await start();
-    onJob(id);
-    const early = done.get(id);
-    const o =
-      early ??
-      (await new Promise<{ ok: true; r: ExportResult } | { ok: false; e: AppError }>((res) => {
-        settle = res;
-      }));
-    return o;
-  } finally {
-    for (const off of offs) off();
-  }
-}
-
 export type ShrinkOutcome =
   | { kind: "shrunk"; saved: number }
   /** The estimate says it would barely get smaller. */
@@ -111,10 +61,18 @@ export async function shrinkClip(
   const request = buildRequest(clip.path, { ...state, x: { ...state.x, streamCopy: false } });
   const estimate = await commands.estimateExport(request);
   if (estimate.estimatedBytes > clip.sizeBytes * 0.85) return { kind: "skipped" };
-  const o = await runJob(() => commands.saveEdit(request, "override"), onProgress, onJob);
-  if (o.ok) return { kind: "shrunk", saved: Math.max(0, clip.sizeBytes - o.r.sizeBytes) };
-  if (o.e.code === "CANCELLED") return { kind: "cancelled" };
-  throw new Error(errorMessage(o.e));
+  const id = newJobId();
+  onJob(id);
+  const o = await runExport(
+    id,
+    (jobId) => commands.saveEdit(request, "override", jobId),
+    (p) => {
+      onProgress(p.percent);
+    },
+  );
+  if (o.ok) return { kind: "shrunk", saved: Math.max(0, clip.sizeBytes - o.result.sizeBytes) };
+  if (o.error.code === "CANCELLED") return { kind: "cancelled" };
+  throw new Error(errorMessage(o.error));
 }
 
 export interface ShrinkRun {

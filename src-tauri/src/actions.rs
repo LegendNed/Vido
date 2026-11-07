@@ -300,10 +300,11 @@ fn reencode_saved(app: &AppHandle, state: &AppState, staged: &Path, duration_sec
                 Err(e) => keep_staged(&app2, &state, &staged2, duration_sec, e),
             }
         });
-        let job = state.exports.submit(plan, Finish::Keep, Some(on_done));
+        let job = crate::export::manager::new_job_id();
         if let Some(p) = PREV_SAVE.lock().as_mut().filter(|p| p.path == staged) {
-            p.job = Some(job);
+            p.job = Some(job.clone());
         }
+        state.exports.submit(job, plan, Finish::Keep, Some(on_done));
         Ok(())
     })();
     if let Err(e) = result {

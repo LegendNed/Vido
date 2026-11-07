@@ -1,17 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button, Progress } from "../../components/controls";
 import { commands } from "../../lib/tauri/commands";
-import { useEvent } from "../../lib/tauri/events";
-import {
-  errorMessage,
-  type AppError,
-  type ExportProgress,
-  type ExportResult,
-  type SaveEditMode,
-} from "../../lib/tauri/types";
+import { errorMessage, type ExportProgress, type SaveEditMode } from "../../lib/tauri/types";
 import { useApp } from "../../stores/app";
+import { newJobId, runExport, type ExportOutcome } from "../export/runExport";
 import { buildRequest, type EditState } from "./model";
 
 interface SaveJob {
@@ -19,8 +13,6 @@ interface SaveJob {
   mode: SaveEditMode;
   progress: ExportProgress | null;
 }
-
-type Outcome = { ok: true; result: ExportResult } | { ok: false; error: AppError };
 
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
@@ -68,16 +60,17 @@ export function SaveActions({
   ];
   const [job, setJob] = useState<SaveJob | null>(null);
   const [confirming, setConfirming] = useState(false);
-  // The job id arrives with the command's reply; a quick stream copy may finish
-  // before that, so outcomes for unknown jobs are kept briefly.
-  const active = useRef<{ id: string; mode: SaveEditMode } | null>(null);
-  const early = useRef(new Map<string, Outcome>());
-  // The edits the running save was started with.
-  const submitted = useRef<EditState>(state);
+  // A save outlives a closed editor: its notice still shows, the editor isn't touched.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const finish = (mode: SaveEditMode, o: Outcome) => {
-    active.current = null;
-    setJob(null);
+  const finish = (mode: SaveEditMode, submitted: EditState, o: ExportOutcome) => {
+    if (mounted.current) setJob(null);
     if (o.ok) {
       if (mode === "override") {
         notify(
@@ -86,10 +79,10 @@ export function SaveActions({
           "The original is in the Recycle Bin.",
           savedActions(path),
         );
-        onReplaced();
+        if (mounted.current) onReplaced();
       } else {
         const out = o.result.outputPath;
-        onSaved(submitted.current);
+        if (mounted.current) onSaved(submitted);
         notify(
           "info",
           `Saved ${fileName(out)}`,
@@ -99,7 +92,7 @@ export function SaveActions({
       }
       return;
     }
-    if (mode === "override") restore();
+    if (mode === "override" && mounted.current) restore();
     if (o.error.code !== "CANCELLED")
       notify(
         "error",
@@ -108,53 +101,21 @@ export function SaveActions({
       );
   };
 
-  const settle = (jobId: string, o: Outcome) => {
-    const a = active.current;
-    if (a?.id === jobId) {
-      finish(a.mode, o);
-      return;
-    }
-    early.current.set(jobId, o);
-    // Only the latest few matter (other ids belong to re-encode-on-save).
-    for (const k of [...early.current.keys()].slice(0, -8)) early.current.delete(k);
-  };
-
-  useEvent("export-progress", (p) => {
-    const a = active.current;
-    if (a?.id === p.jobId) setJob({ id: a.id, mode: a.mode, progress: p });
-  });
-  useEvent("export-completed", (r) => {
-    settle(r.jobId, { ok: true, result: r });
-  });
-  useEvent("export-failed", (f) => {
-    settle(f.jobId, { ok: false, error: f.error });
-  });
-
   const start = async (mode: SaveEditMode) => {
     setConfirming(false);
-    submitted.current = state;
+    const submitted = state;
     // WebView2 may keep the file open while the preview has it loaded.
     if (mode === "override") release();
-    let id: string;
-    try {
-      id = await commands.saveEdit(buildRequest(path, state), mode);
-    } catch (e) {
-      if (mode === "override") restore();
-      notify(
-        "error",
-        mode === "override" ? "Save & override failed" : "Save failed",
-        errorMessage(e),
-      );
-      return;
-    }
-    const done = early.current.get(id);
-    if (done) {
-      early.current.delete(id);
-      finish(mode, done);
-      return;
-    }
-    active.current = { id, mode };
+    const id = newJobId();
     setJob({ id, mode, progress: null });
+    const o = await runExport(
+      id,
+      (jobId) => commands.saveEdit(buildRequest(path, submitted), mode, jobId),
+      (progress) => {
+        if (mounted.current) setJob({ id, mode, progress });
+      },
+    );
+    finish(mode, submitted, o);
   };
 
   if (job) {

@@ -51,6 +51,19 @@ struct Job {
     on_done: Option<OnDone>,
 }
 
+/// A fresh export job id.
+pub fn new_job_id() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+/// Rejects job ids that [`new_job_id`] (or the UI's equivalent) could not make.
+pub fn check_job_id(id: &str) -> Result<(), AppError> {
+    if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(AppError::invalid("jobId", "invalid job id"));
+    }
+    Ok(())
+}
+
 pub struct ExportManager {
     tx: Sender<Job>,
     cancels: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
@@ -86,9 +99,10 @@ impl ExportManager {
         Self { tx, cancels }
     }
 
-    /// Queues `plan`; returns the job id. `on_done` runs once the job has ended.
-    pub fn submit(&self, plan: Plan, finish: Finish, on_done: Option<OnDone>) -> String {
-        let id = uuid::Uuid::new_v4().simple().to_string();
+    /// Queues `plan` as job `id` (see [`new_job_id`]; the caller picks it so it
+    /// knows the id before any event about the job). `on_done` runs once the job
+    /// has ended.
+    pub fn submit(&self, id: String, plan: Plan, finish: Finish, on_done: Option<OnDone>) {
         let cancel = Arc::new(AtomicBool::new(false));
         self.cancels.lock().insert(id.clone(), cancel.clone());
         let _ = self.tx.send(Job {
@@ -98,7 +112,6 @@ impl ExportManager {
             finish,
             on_done,
         });
-        id
     }
 
     pub fn cancel(&self, id: &str) -> bool {

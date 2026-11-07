@@ -519,22 +519,22 @@ pub async fn estimate_export(app: AppHandle, request: ExportRequest) -> AppResul
 
 #[tauri::command]
 pub fn cancel_export(state: AppStateRef<'_>, job_id: String) -> AppResult<bool> {
-    if job_id.len() > 64 || !job_id.chars().all(|c| c.is_ascii_alphanumeric()) {
-        return Err(AppError::invalid("jobId", "invalid job id"));
-    }
+    export::manager::check_job_id(&job_id)?;
     Ok(state.exports.cancel(&job_id))
 }
 
 /// Editor "Save" (`<name>_edit.<ext>` next to the clip) or "Save & override"
 /// (replaces the clip; the original goes to the Recycle Bin). Uses the edits
-/// from `request` with keep-the-original output settings; returns the export
-/// job id (progress arrives as export events).
+/// from `request` with keep-the-original output settings, as export job
+/// `job_id` (progress and the outcome arrive as export events).
 #[tauri::command]
 pub async fn save_edit(
     app: AppHandle,
     request: ExportRequest,
     mode: SaveEditMode,
-) -> AppResult<String> {
+    job_id: String,
+) -> AppResult<()> {
+    export::manager::check_job_id(&job_id)?;
     blocking(move || {
         let input = ensure_clip(&app, &request.input_path)?;
         if mode == SaveEditMode::New {
@@ -550,7 +550,8 @@ pub async fn save_edit(
             }
             SaveEditMode::Override => Finish::Override,
         };
-        Ok(app.state::<AppState>().exports.submit(plan, finish, None))
+        app.state::<AppState>().exports.submit(job_id, plan, finish, None);
+        Ok(())
     })
     .await
 }
