@@ -19,7 +19,7 @@ monitorId: string | null, window: WindowRef | null, region: RegionRect | null,
  */
 fps: number, scale: ScalePreset, 
 /**
- * Defaults to off on Windows 10, where Vido has to draw the cursor itself.
+ * Off by default on Windows 10 (see [`Settings::for_this_pc`]).
  */
 captureCursor: boolean, bufferSeconds: number, bufferStorage: BufferStorage, 
 /**

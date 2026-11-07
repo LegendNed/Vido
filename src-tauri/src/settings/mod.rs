@@ -9,7 +9,6 @@ pub mod store;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::audio::DeviceKind;
 use crate::error::{AppError, AppResult};
 use crate::limits::limits;
 
@@ -112,31 +111,6 @@ impl EncoderSpeed {
     }
 }
 
-/// A recording quality the PC is suggested to use (first run).
-#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum QualityTier {
-    /// 720p 30 fps: no hardware encoder.
-    Low,
-    /// 1080p 60 fps.
-    Standard,
-    /// 1440p 60 fps: strong GPU and a 1440p+ display.
-    High,
-}
-
-/// Suggests a recording quality from what the PC has: a hardware encoder, the
-/// GPU's dedicated memory (GB) and the primary display's height.
-pub fn recommend_tier(hardware_encoder: bool, vram_gb: f64, display_height: u32) -> QualityTier {
-    if !hardware_encoder {
-        QualityTier::Low
-    } else if vram_gb >= 10.0 && display_height >= 1440 {
-        QualityTier::High
-    } else {
-        QualityTier::Standard
-    }
-}
-
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -156,6 +130,17 @@ pub enum AudioCodec {
     #[default]
     Aac,
     Opus,
+}
+
+/// Which side of the audio system a device is on.
+#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum DeviceKind {
+    /// Render endpoint (speakers/headphones), captured via loopback.
+    Output,
+    /// Capture endpoint (microphone, line-in, ...).
+    Input,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
@@ -422,7 +407,7 @@ pub struct CaptureSettings {
     /// Frames per second; `0` = match the display refresh rate (capped at 144).
     pub fps: u32,
     pub scale: ScalePreset,
-    /// Defaults to off on Windows 10, where Vido has to draw the cursor itself.
+    /// Off by default on Windows 10 (see [`Settings::for_this_pc`]).
     pub capture_cursor: bool,
     pub buffer_seconds: u32,
     pub buffer_storage: BufferStorage,
@@ -635,7 +620,7 @@ impl Default for GeneralSettings {
             sound_on_save: true,
             save_sound: SaveSound::TwoTone,
             save_sound_path: None,
-            save_sound_volume: crate::sound::default_volume(),
+            save_sound_volume: default_save_volume(),
             hud: HudSettings::default(),
             sidebar: SidebarMode::Full,
             check_updates: true,
@@ -668,7 +653,7 @@ impl Default for CaptureSettings {
             scale: ScalePreset::P1080,
             // Windows 10 draws the cursor into each frame itself (Desktop Duplication
             // leaves it out), which costs extra work per frame: off there by default.
-            capture_cursor: crate::capture::wgc::border_removable(),
+            capture_cursor: true,
             buffer_seconds: 30,
             buffer_storage: BufferStorage::Auto,
             buffer_max_mb: None,
@@ -896,7 +881,31 @@ fn check_folder(p: &Option<String>, field: &str) -> AppResult<()> {
     Ok(())
 }
 
+/// The save sound's default volume (percent), from `config/save-sounds.json`
+/// (the `sound` module reads the sounds themselves from the same file).
+fn default_save_volume() -> u32 {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SoundDefaults {
+        default_volume: u32,
+    }
+    static VOLUME: std::sync::LazyLock<u32> = std::sync::LazyLock::new(|| {
+        serde_json::from_str::<SoundDefaults>(include_str!("../../../config/save-sounds.json"))
+            .expect("config/save-sounds.json is valid")
+            .default_volume
+    });
+    *VOLUME
+}
+
 impl Settings {
+    /// The defaults for a new settings file on this PC: on Windows 10 the cursor
+    /// starts off, since Vido has to draw it into every frame there.
+    pub fn for_this_pc() -> Self {
+        let mut s = Self::default();
+        s.capture.capture_cursor = crate::win::capture_border_removable();
+        s
+    }
+
     /// Whether the buffer starts when Vido does. With "Only buffer while a game
     /// runs" the engine starts it when a game does instead.
     pub fn starts_buffer_on_launch(&self) -> bool {
@@ -1150,8 +1159,8 @@ impl AudioSettings {
 }
 
 impl HotkeySettings {
-    pub fn bindings(&self) -> [(crate::hotkeys::HotkeyAction, Option<&str>); 5] {
-        use crate::hotkeys::HotkeyAction as A;
+    pub fn bindings(&self) -> [(crate::hotkeys::accelerator::HotkeyAction, Option<&str>); 5] {
+        use crate::hotkeys::accelerator::HotkeyAction as A;
         [
             (A::SaveClip, self.save_clip.as_deref()),
             (A::ToggleRecording, self.toggle_recording.as_deref()),
@@ -1187,7 +1196,7 @@ impl HotkeySettings {
         for (action, accel) in self.bindings() {
             let Some(accel) = accel else { continue };
             let field = format!("hotkeys.{}", action.field_name());
-            let parsed = crate::hotkeys::Accelerator::parse(accel)
+            let parsed = crate::hotkeys::accelerator::Accelerator::parse(accel)
                 .map_err(|m| AppError::invalid(&field, m))?;
             if let Some(other) = seen.insert(parsed.canonical(), action) {
                 return Err(AppError::invalid(

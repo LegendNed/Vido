@@ -34,13 +34,13 @@ impl SettingsStore {
                         "settings file was invalid ({e}); defaults restored, old file kept as {}",
                         backup.display()
                     ));
-                    Settings::default()
+                    Settings::for_this_pc()
                 }
             },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::default(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Settings::for_this_pc(),
             Err(e) => {
                 notes.push(format!("could not read settings ({e}); using defaults"));
-                Settings::default()
+                Settings::for_this_pc()
             }
         };
         let store = Self {

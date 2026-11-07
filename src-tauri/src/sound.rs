@@ -2,44 +2,9 @@
 //! user's own file, scaled to the chosen volume and played asynchronously.
 
 use std::path::Path;
-use std::sync::OnceLock;
-
-use serde::Deserialize;
 
 use crate::error::{AppError, AppResult};
 use crate::settings::{GeneralSettings, SaveSound};
-
-/// `config/save-sounds.json` (built in): the sound list and the default volume.
-/// The labels are only used by the UI.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SoundConfig {
-    default_volume: u32,
-    /// Read by the UI; here only checked against the embedded files (tests).
-    #[cfg_attr(not(test), allow(dead_code))]
-    sounds: Vec<SoundEntry>,
-}
-
-#[derive(Deserialize)]
-#[cfg_attr(not(test), allow(dead_code))]
-struct SoundEntry {
-    id: SaveSound,
-    /// File in `config/sounds`; `None` for the custom sound.
-    file: Option<String>,
-}
-
-fn config() -> &'static SoundConfig {
-    static CONFIG: OnceLock<SoundConfig> = OnceLock::new();
-    CONFIG.get_or_init(|| {
-        serde_json::from_str(include_str!("../../config/save-sounds.json"))
-            .expect("config/save-sounds.json is valid (see tests)")
-    })
-}
-
-/// Default save sound volume (percent).
-pub fn default_volume() -> u32 {
-    config().default_volume
-}
 
 const TAP: &[u8] = include_bytes!("../../config/sounds/tap.wav");
 const TWO_TONE: &[u8] = include_bytes!("../../config/sounds/two-tone.wav");
@@ -203,7 +168,35 @@ mod output {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::OnceLock;
+
+    use serde::Deserialize;
+
     use super::*;
+
+    /// `config/save-sounds.json`: the UI reads the list; settings reads the default
+    /// volume; this checks the list against the embedded files.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct SoundConfig {
+        default_volume: u32,
+        sounds: Vec<SoundEntry>,
+    }
+
+    #[derive(Deserialize)]
+    struct SoundEntry {
+        id: SaveSound,
+        /// File in `config/sounds`; `None` for the custom sound.
+        file: Option<String>,
+    }
+
+    fn config() -> &'static SoundConfig {
+        static CONFIG: OnceLock<SoundConfig> = OnceLock::new();
+        CONFIG.get_or_init(|| {
+            serde_json::from_str(include_str!("../../config/save-sounds.json"))
+                .expect("config/save-sounds.json is valid (see tests)")
+        })
+    }
 
     fn samples(wav: &[u8]) -> Vec<i16> {
         wav[44..]

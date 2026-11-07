@@ -1,4 +1,5 @@
 use super::*;
+use crate::encode::recommend::QualityTier;
 
 #[test]
 fn defaults_are_valid() {
@@ -586,9 +587,15 @@ fn buffer_bitrate_estimates_are_sane() {
 }
 
 #[test]
-fn recommended_quality_follows_the_hardware() {
-    assert_eq!(recommend_tier(false, 24.0, 2160), QualityTier::Low);
-    assert_eq!(recommend_tier(true, 8.0, 1440), QualityTier::Standard);
-    assert_eq!(recommend_tier(true, 32.0, 1080), QualityTier::Standard);
-    assert_eq!(recommend_tier(true, 32.0, 1440), QualityTier::High);
+fn hotkey_error_fields_name_real_settings_fields() {
+    // Validation errors point at `hotkeys.<field_name>`, which the UI matches
+    // against its fields: each must be a key of the serialized settings.
+    let json = serde_json::to_value(HotkeySettings::default()).unwrap();
+    for (action, _) in HotkeySettings::default().bindings() {
+        assert!(
+            json.get(action.field_name()).is_some(),
+            "{} is not a HotkeySettings field",
+            action.field_name()
+        );
+    }
 }

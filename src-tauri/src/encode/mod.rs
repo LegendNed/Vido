@@ -3,6 +3,7 @@
 //! Priority (for `Auto`): NVIDIA NVENC → AMD AMF → Intel QSV → CPU (x264 / x265 / SVT-AV1).
 
 pub mod audio;
+pub mod recommend;
 pub mod video;
 
 use parking_lot::Mutex;

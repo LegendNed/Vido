@@ -261,6 +261,13 @@ pub fn windows_build() -> u32 {
     })
 }
 
+/// Whether Windows lets capture run without its yellow border (`IsBorderRequired`,
+/// build 20348+: Windows 11). Windows 10 always draws it around what's captured.
+/// `VIDO_WIN10_CAPTURE=1` takes the Windows 10 path anyway (for testing).
+pub fn capture_border_removable() -> bool {
+    windows_build() >= 20_348 && std::env::var_os("VIDO_WIN10_CAPTURE").is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

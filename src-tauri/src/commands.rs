@@ -174,7 +174,7 @@ pub async fn reset_settings(app: AppHandle) -> AppResult<Settings> {
     blocking(move || {
         let defaults = Settings {
             first_run_completed: true,
-            ..Settings::default()
+            ..Settings::for_this_pc()
         };
         apply_settings_change(&app, defaults)
     })
@@ -226,7 +226,7 @@ pub async fn list_audio_devices() -> AppResult<Vec<AudioDeviceInfo>> {
 
 /// A recording quality suited to this PC (used by the first-run wizard).
 #[tauri::command]
-pub async fn recommend_quality(app: AppHandle) -> AppResult<crate::settings::QualityTier> {
+pub async fn recommend_quality(app: AppHandle) -> AppResult<crate::encode::recommend::QualityTier> {
     blocking(move || {
         let caps = app.state::<AppState>().caps.get_or_probe(false);
         let hardware = caps
@@ -240,7 +240,7 @@ pub async fn recommend_quality(app: AppHandle) -> AppResult<crate::settings::Qua
                 .find(|d| d.primary)
                 .map_or(1080, |d| d.height),
         );
-        let tier = crate::settings::recommend_tier(hardware, vram, height);
+        let tier = crate::encode::recommend::recommend_tier(hardware, vram, height);
         tracing::info!(
             "recommended quality: {tier:?} (hw encoder {hardware}, {vram:.0} GB, {height}p)"
         );

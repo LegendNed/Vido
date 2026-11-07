@@ -8,15 +8,7 @@ pub mod wasapi;
 use serde::Serialize;
 use ts_rs::TS;
 
-#[derive(Serialize, TS, Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum DeviceKind {
-    /// Render endpoint (speakers/headphones), captured via loopback.
-    Output,
-    /// Capture endpoint (microphone, line-in, ...).
-    Input,
-}
+pub use crate::settings::DeviceKind;
 
 #[derive(Serialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]

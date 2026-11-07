@@ -204,7 +204,7 @@ fn open_source(
             let hmon = HMONITOR(*monitor as *mut _);
             // Windows 10 can't hide WGC's yellow border, so displays go through
             // Desktop Duplication there, with the cursor drawn in.
-            let win10 = !wgc::border_removable();
+            let win10 = !crate::win::capture_border_removable();
             let use_dda = adv.prefer_desktop_duplication || win10 || !wgc::is_supported();
             if !use_dda {
                 match WgcSource::for_monitor(gpu, hmon, cfg.capture_cursor, fps) {
