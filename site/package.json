@@ -5,9 +5,9 @@
   "description": "Vido's website, published to Cloudflare with Wrangler.",
   "scripts": {
     "build": "node scripts/build-privacy.mjs",
-    "dev": "pnpm build && wrangler dev",
-    "deploy": "pnpm build && wrangler deploy",
-    "check": "pnpm build && wrangler deploy --dry-run"
+    "dev": "node scripts/build-privacy.mjs && wrangler dev",
+    "deploy": "node scripts/build-privacy.mjs && wrangler deploy",
+    "check": "node scripts/build-privacy.mjs && wrangler deploy --dry-run"
   },
   "devDependencies": {
     "marked": "^15.0.12",
