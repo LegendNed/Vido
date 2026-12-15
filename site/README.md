@@ -1,8 +1,8 @@
 # vido.rip
 
-Vido's website: one static page ([public/index.html](public/index.html)) served by Cloudflare
-Workers as static assets. There's no build step; the only script, [src/index.js](src/index.js),
-redirects `www.vido.rip` to `vido.rip` so Google indexes one copy of the page.
+Vido's website: one static page ([public/index.html](public/index.html)) plus the privacy policy served by Cloudflare
+Workers as static assets. The only build step makes the privacy page from PRIVACY.md; [src/index.js](src/index.js)
+redirects `www.vido.rip` to `vido.rip` so Google indexes one copy of the page, and `/policy` to `/privacy`.
 
 ## Run it locally
 
@@ -55,5 +55,9 @@ Then submit `https://vido.rip/sitemap.xml` in Google Search Console and Bing Web
   ```powershell
   third_party/ffmpeg/bin/ffmpeg.exe -i trailer/Vido-trailer.mp4 -vf scale=1600:-2:flags=lanczos -c:v libx264 -preset slow -crf 25 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart site/public/video/vido-trailer.mp4
   ```
+- **Privacy policy:** edit [PRIVACY.md](../PRIVACY.md) at the repo root, never `public/privacy.html`.
+  `pnpm run build` (also run by `dev`, `deploy` and `check`) turns it into `public/privacy.html`,
+  served at `vido.rip/privacy`; `vido.rip/policy` redirects there. Update its effective date when the
+  app's data handling changes. It's the winget manifest's `PrivacyUrl`.
 - **What AI assistants read:** [public/llms.txt](public/llms.txt). Keep it in step with the page.
 - **After big changes:** update `<lastmod>` in [public/sitemap.xml](public/sitemap.xml).

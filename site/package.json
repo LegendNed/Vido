@@ -4,11 +4,13 @@
   "type": "module",
   "description": "Vido's website, published to Cloudflare with Wrangler.",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "check": "wrangler deploy --dry-run"
+    "build": "node scripts/build-privacy.mjs",
+    "dev": "pnpm build && wrangler dev",
+    "deploy": "pnpm build && wrangler deploy",
+    "check": "pnpm build && wrangler deploy --dry-run"
   },
   "devDependencies": {
+    "marked": "^15.0.12",
     "wrangler": "^4"
   }
 }

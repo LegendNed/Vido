@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      marked:
+        specifier: ^15.0.12
+        version: 15.0.12
       wrangler:
         specifier: ^4
         version: 4.152.0
@@ -436,6 +439,11 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
+  marked@15.0.12:
+    resolution: {integrity: sha512-8dD6FusOQSrpv9Z1rdNMdlSgQOIP880DHqnohobOmYLElGEqAL/JvxvuxZO16r4HtjTlfPRDC1hbvxC9dPN2nA==}
+    engines: {node: '>= 18'}
+    hasBin: true
+
   miniflare@5.20261019.2-beta:
     resolution: {integrity: sha512-QNgCA/axizZ7kv7RV3nwbRoz+w4watBlwIsyXjwgYHw4eSw5BrR1F2152s3Kz+Bzy/YxjKFHrZl3LzBRbPgYoQ==}
     engines: {node: '>=22.0.0'}
@@ -791,6 +799,8 @@ snapshots:
     optional: true
 
   kleur@4.1.5: {}
+
+  marked@15.0.12: {}
 
   miniflare@5.20261019.2-beta:
     dependencies:

@@ -41,7 +41,8 @@ https://github.com/user-attachments/assets/1fb14899-bd96-4b93-a78a-c034d1d5489b
 |  **0 ms**  | Re-encoding when you save: the buffer is copied straight to disk    |
 |   **0**    | Accounts, uploads, ads, watermarks or telemetry                     |
 
-The only thing Vido ever sends is an update check to GitHub, which you can turn off.
+The only thing Vido ever sends is an update check to GitHub, which you can turn off. See the
+[privacy policy](https://vido.rip/privacy).
 
 ## Features
 
